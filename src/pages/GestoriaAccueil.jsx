@@ -23,7 +23,7 @@ const SRC = { livementor: 'LiveMentor', malt: 'Malt', client: 'Client', autre: '
 function useActions(crm, saveCrm, today) {
   const saveAlfred = (fn, msg) => saveCrm(d => ({ ...d, alfred: fn(d.alfred || {}) }), msg)
   return {
-    give: texte => saveAlfred(a => ({ ...a, inbox: [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16), texte, traite: false }] }), 'Confié à Alfred.'),
+    give: (texte, fichier) => saveAlfred(a => ({ ...a, inbox: [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16), texte, traite: false, ...(fichier && { fichier }) }] }), fichier ? 'Document confié à Alfred, il le range à son prochain passage.' : 'Confié à Alfred.'),
     move: (item, q) => item.quadrant === q ? null : item.auto
       ? saveAlfred(a => ({ ...a, deplaces: { ...a.deplaces, [item.id]: q } }))
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, quadrant: q } : t) })),
@@ -348,7 +348,35 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const prioFaite = !!al.priorite && estFait(al.priorite)
   const priorite = prioFaite ? (urgent.find(i => !estFait(i.titre))?.titre || '') : (al.priorite || urgent.find(i => !estFait(i.titre))?.titre || '')
 
-  const give = () => { const t = note.trim(); if (t) act.give(t).then(ok => ok && setNote('')) }
+  const [piece, setPiece] = useState(null)
+  const [pieceErr, setPieceErr] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const joindre = file => {
+    setPieceErr('')
+    if (!file) return
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return setPieceErr('Un PDF ou une image (capture, photo).')
+    if (file.size > 3 * 1024 * 1024) return setPieceErr('3 Mo maximum. Pour une photo, envoie-la en taille réduite.')
+    setPiece(file)
+  }
+  const give = async () => {
+    const t = note.trim()
+    if (!t && !piece) return
+    let fichier
+    if (piece) {
+      setEnvoi(true)
+      try {
+        const base64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(piece) })
+        const nom = piece.name && piece.name !== 'image.png' ? piece.name : 'capture-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.' + piece.type.split('/')[1]
+        const res = await fetch('/api/gestoria-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nom, mime: piece.type, base64 }) })
+        const a = await res.json()
+        if (!res.ok) throw new Error(a.error)
+        fichier = { id: a.id, nom: a.name, mime: a.mime }
+      } catch (er) { setPieceErr(er.message || 'Envoi impossible, réessaie.'); setEnvoi(false); return }
+      setEnvoi(false)
+    }
+    const ok = await act.give(t, fichier)
+    if (ok !== false) { setNote(''); setPiece(null) }
+  }
   const addToday = () => { const t = newTask.trim(); if (t) act.add(t, 'faire', today).then(ok => ok && setNewTask('')) }
 
   const prioItem = !priorite ? null : [...m.faire, ...m.planifier, ...m.deleguer].find(i => same(i.titre, priorite))
@@ -386,11 +414,20 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
 
     <div className="j-layout">
       <div className="j-main">
-        <form className="j-alfred j-vide" onSubmit={e => { e.preventDefault(); give() }}>
+        <form className="j-alfred j-vide" onSubmit={e => { e.preventDefault(); give() }}
+          onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); joindre(e.dataTransfer.files?.[0]) }}>
           <Alfred size={40} title="Alfred, ton majordome" />
           <label className="j-sr" htmlFor="j-give">Vide ta tête</label>
-          <input id="j-give" placeholder="Vide ta tête : une idée, une tâche, un truc perso, un rendez-vous…" value={note} onChange={e => setNote(e.target.value)} />
-          <button disabled={!canSave || !note.trim()}>Donner à Alfred</button>
+          <input id="j-give" placeholder="Vide ta tête : une idée, une tâche, un truc perso, une capture…" value={note} onChange={e => setNote(e.target.value)}
+            onPaste={e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); joindre(f) } }} />
+          <label className="j-joindre" title="Joindre un document ou une capture">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3" /></svg>
+            <span className="j-sr">Joindre un document ou une capture</span>
+            <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e => { joindre(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          <button disabled={!canSave || envoi || (!note.trim() && !piece)}>{envoi ? 'Envoi…' : 'Donner à Alfred'}</button>
+          {piece && <span className="j-piece">{piece.name || 'Capture'} <button type="button" onClick={() => setPiece(null)} aria-label="Retirer le document">×</button></span>}
+          {pieceErr && <small className="j-piece-err">{pieceErr}</small>}
           {inbox.length > 0 && <small>{inbox.length} en cours de classement par Alfred</small>}
         </form>
 
@@ -578,11 +615,21 @@ export function GestoriaEquipe({ crm, saveCrm, canSave }) {
     </section>
 
     <section className="eq-box">
+      <header><h2>Ce qu’Alfred a appris de toi</h2><small>{(al.profil || []).length ? 'Retire ce qui est faux, il en tiendra compte.' : 'Il apprend à chaque passage.'}</small></header>
+      {(al.profil || []).length === 0 ? <p className="acc-empty">Rien pour l’instant. Au fil de ce que tu lui confies, il notera tes habitudes et ta façon de ranger.</p> :
+        <ul>{(al.profil || []).slice().reverse().map(x => <li key={x.id}>
+          <span className="eq-dot" aria-hidden="true" />
+          <div><p>{x.texte}</p>{x.le && <small>appris le {dateCourte(x.le)}</small>}</div>
+          <button disabled={!canSave} onClick={() => saveCrm(d => ({ ...d, alfred: { ...d.alfred, profil: (d.alfred?.profil || []).filter(y => y.id !== x.id) } }), 'Retiré.')}>Retirer</button>
+        </li>)}</ul>}
+    </section>
+
+    <section className="eq-box">
       <header><h2>La boîte d’Alfred</h2><small>{aClasser.length ? aClasser.length + ' à classer' : 'Tout est classé'}</small></header>
       {inbox.length === 0 ? <p className="acc-empty">Vide. Confie-lui quelque chose depuis « Ma journée ».</p> :
         <ul>{inbox.slice(0, 30).map(x => <li key={x.id} className={x.traite ? 'done' : ''}>
           <span className="eq-dot" aria-hidden="true" />
-          <div><p>{x.texte}</p><small>{ago(x.date)}{x.traite ? ' · classé' + (x.resultat ? ' : ' + x.resultat : '') : ' · en attente'}</small></div>
+          <div><p>{x.texte}{x.fichier && <> {x.texte ? '· ' : ''}<a href={'/api/gestoria-file?id=' + x.fichier.id + '&name=' + encodeURIComponent(x.fichier.nom)} target="_blank" rel="noopener noreferrer">{x.fichier.nom} ↗</a></>}</p><small>{ago(x.date)}{x.traite ? ' · classé' + (x.resultat ? ' : ' + x.resultat : '') : ' · en attente'}</small></div>
           {!x.traite && <button disabled={!canSave} onClick={() => saveCrm(d => ({ ...d, alfred: { ...d.alfred, inbox: d.alfred.inbox.filter(y => y.id !== x.id) } }), 'Retiré.')}>Retirer</button>}
         </li>)}</ul>}
     </section>

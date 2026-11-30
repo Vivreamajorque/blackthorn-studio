@@ -157,9 +157,12 @@ function cleanAlfred(a) {
   return {
     priorite: str(a.priorite, 300), brief: str(a.brief, 3000), rapport: str(a.rapport, 6000), majLe: str(a.majLe, 25),
     cartes: Object.fromEntries(['clients', 'atelier', 'messages', 'compta', 'developper', 'livementor', 'perso'].map(k => [k, str(a.cartes && a.cartes[k], 600)]).filter(([, v]) => v)),
-    inbox: (Array.isArray(a.inbox) ? a.inbox : []).filter(x => x && str(x.texte).trim()).slice(-100).map(x => ({
+    inbox: (Array.isArray(a.inbox) ? a.inbox : []).filter(x => x && (str(x.texte).trim() || fichier(x.fichier?.id))).slice(-100).map(x => ({
       id: id(x.id) || newId('inb'), date: str(x.date, 25), texte: str(x.texte, 3000).trim(), traite: x.traite === true, resultat: str(x.resultat, 500),
+      ...(fichier(x.fichier?.id) && { fichier: { id: x.fichier.id, nom: str(x.fichier.nom, 160) || 'document', mime: oneOf(x.fichier.mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], 'image/png') } }),
     })),
+    // Ce qu'Alfred apprend d'Amely au fil du temps (habitudes, préférences, façons de ranger). Elle peut tout voir et retirer.
+    profil: (Array.isArray(a.profil) ? a.profil : []).filter(x => x && str(x.texte).trim()).slice(-80).map(x => ({ id: id(x.id) || newId('apr'), texte: str(x.texte, 300).trim(), le: date(x.le) })),
     // Éléments automatiques déplacés ou écartés depuis l'accueil.
     deplaces: map(a.deplaces, v => oneOf(v, QUADRANTS, '')),
     ecartes: map(a.ecartes, v => date(v)),

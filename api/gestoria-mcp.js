@@ -65,6 +65,7 @@ module.exports = async function handler(req, res) {
     if (message.method === 'tools/call') {
       try {
         const result = await mcp.callTool(message.params?.name, message.params?.arguments || {}, blob)
+        if (result && Array.isArray(result.__content)) return reply({ content: result.__content })
         return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 1) }] })
       } catch (error) {
         const shown = error.status === 400 || error.status === 409

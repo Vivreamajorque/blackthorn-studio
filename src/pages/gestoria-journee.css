@@ -260,3 +260,10 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .j-semaine > summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; }
 .j-semaine > summary h2 { margin: 0; }
 .j-semaine[open] > summary { margin-bottom: 10px; }
+.j-joindre { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: #103c42; cursor: pointer; flex: none; }
+.j-joindre:hover { background: #f4f8f7; }
+.j-joindre input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.j-vide { flex-wrap: wrap; }
+.j-piece { display: inline-flex; align-items: center; gap: 6px; background: #f4f8f7; border-radius: 999px; padding: 4px 6px 4px 12px; font-size: .85rem; }
+.j-piece button { border: 0; background: none; font-size: 1.1rem; cursor: pointer; padding: 0 6px; }
+.j-piece-err { color: #b4532a; width: 100%; }
