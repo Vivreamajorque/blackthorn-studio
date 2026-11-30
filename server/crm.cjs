@@ -85,7 +85,10 @@ function cleanProject(p) {
       fileId: fichier(d.fileId), mime: fichier(d.fileId) ? str(d.mime, 40) : '', par: oneOf(d.par, ['amely', 'client'], 'amely'), date: date(d.date),
     })),
     // Espace partagé : type de projet (une formation ajoute le brief et les leçons), brief, leçons, questions, créneaux de visio.
-    type: oneOf(p.type, ['standard', 'formation'], 'standard'),
+    type: oneOf(p.type, ['standard', 'formation', 'accompagnement'], 'standard'),
+    // Visios : nombre vendu au devis, durée d'un rendez-vous, lien de visio, visios déjà réservées par la cliente.
+    visiosVendues: Math.max(0, Math.min(60, Math.round(Number(p.visiosVendues) || 0))), dureeVisio: [30, 45, 60, 90].includes(Number(p.dureeVisio)) ? Number(p.dureeVisio) : 60,
+    lienVisio: url(p.lienVisio), visios: (Array.isArray(p.visios) ? p.visios : []).slice(-60).map(v => str(v, 16)).filter(v => STAMP.test(v) && v.length === 16),
     brief: (Array.isArray(p.brief) ? p.brief : []).slice(0, 15).filter(b => b && str(b.q).trim()).map(b => ({
       id: id(b.id) || newId('brf'), q: str(b.q, 200).trim(), r: str(b.r, 3000),
     })),

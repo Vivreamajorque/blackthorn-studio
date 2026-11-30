@@ -246,3 +246,9 @@ button.qga-mini:hover { text-decoration: underline; }
 .mgc-upload { position: relative; display: inline-block; cursor: pointer; }
 .mgc-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mgc-upload:focus-within { outline: 3px solid #f0b43c; outline-offset: 2px; }
+.fc-facturer { background: #fff7ec; border: 2px solid #b5651d; border-radius: 16px; padding: 14px 16px; margin: 0 0 16px; }
+.fc-facturer > strong { color: #b5651d; display: block; margin-bottom: 8px; }
+.fc-facturer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fc-facturer li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fc-facturer li span { flex: 1; min-width: 200px; }
+.fc-facturer li.retard span { color: #b4532a; font-weight: 600; }

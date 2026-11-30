@@ -152,3 +152,36 @@ test('espace client : le client dépose un fichier et ne peut télécharger que 
   assert.equal(r.status, 200)
   if (autre) { r = await call({ method: 'GET', query: { t: decathlon.portalToken, file: doc.fileId } }); assert.equal(r.status, 404, 'un autre client ne voit pas le fichier') }
 })
+
+test('espace client : réserver une visio sur un créneau libre, voir sa facture en PDF', async () => {
+  const crm = seedCrm()
+  const nisha = crm.clients.find(c => c.nom === 'Nisha')
+  const projet = crm.projets.find(p => p.clientId === nisha.id)
+  Object.assign(projet, { visibleClient: true, visiosVendues: 2, dureeVisio: 45, lienVisio: 'https://meet.google.com/abc', visios: [], prochainRdv: '' })
+  crm.liens = { inv_n: { clientId: nisha.id } }
+  crm.factures = { inv_n: { lignes: [{ description: 'Acompte', quantite: 1, prixCents: 55000 }], regime: 'eu', irpf: 0, echeance: '2026-11-30', note: '' } }
+  const workspace = { entries: [{ id: 'inv_n', kind: 'invoice', date: '2026-11-05', label: 'Nisha', reference: 'A-2026-001', amountCents: 55000, payment: 'paid' }], records: {} }
+  const blob = fakeBlob({ [CRM_PATH]: crm, 'mi-gestoria/personal/v1/workspace.json': workspace })
+  espace.blobForTests = blob
+  const libres = ['2099-12-03T10:00', '2099-12-03T16:00']
+  espace.disposForTests = { disponibilites: async (c, duree) => { assert.equal(duree, 45); return libres } }
+  let r = await call({ method: 'GET', query: { t: nisha.portalToken } })
+  assert.equal(r.data.factures[0].detail.lignes[0].prixCents, 55000, 'détail pour le PDF')
+  r = await call({ method: 'GET', query: { t: nisha.portalToken, dispos: projet.id } })
+  assert.deepEqual(r.data, { duree: 45, creneaux: libres })
+  r = await call({ method: 'POST', body: { t: nisha.portalToken, projetId: projet.id, op: 'reserver_visio', date: '2099-12-04T10:00' } })
+  assert.equal(r.status, 409, 'créneau pas libre')
+  r = await call({ method: 'POST', body: { t: nisha.portalToken, projetId: projet.id, op: 'reserver_visio', date: '2099-12-03T10:00' } })
+  assert.equal(r.status, 200)
+  const p = r.data.projets.find(x => x.id === projet.id)
+  assert.equal(p.prochainRdv, '2099-12-03T10:00')
+  assert.deepEqual(p.visios, ['2099-12-03T10:00'])
+  const saved = JSON.parse(blob.store.get(CRM_PATH).body)
+  assert.ok(saved.agenda.importes.some(e => e.debut === '2099-12-03T10:00' && e.fin === '2099-12-03T10:45' && e.source === 'Le QG'), 'dans l’agenda du QG')
+  assert.ok(saved.messages.items[0].sujet.startsWith('A réservé une visio'), 'Amely est prévenue')
+  r = await call({ method: 'POST', body: { t: nisha.portalToken, projetId: projet.id, op: 'reserver_visio', date: '2099-12-03T16:00' } })
+  assert.equal(r.status, 403, 'une visio à venir à la fois')
+  r = await call({ method: 'GET', query: { t: nisha.portalToken, dispos: 'prj_autre' } })
+  assert.equal(r.status, 404)
+  delete espace.disposForTests
+})

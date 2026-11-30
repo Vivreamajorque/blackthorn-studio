@@ -94,3 +94,11 @@
 .esp-upload:focus-within { outline: 3px solid #f0b43c; outline-offset: 2px; }
 .esp-docs li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .esp-error { color: #9b2c1f; margin: 8px 0 0; }
+.esp-cadre h3 { margin: 14px 0 6px; font-size: 1rem; }
+.esp-inclus { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.esp-jour { margin: 10px 0; }
+.esp-jour strong { display: block; margin-bottom: 6px; font-size: .95rem; }
+.esp-chips button.on { background: var(--esp-accent, #103c42); color: #fff; border-color: transparent; }
+.esp-liens { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.esp-liens a { display: block; padding: 12px 14px; border: 1px solid rgba(0,0,0,.1); border-radius: 12px; font-weight: 600; text-decoration: none; color: inherit; }
+.esp-liens a::after { content: ' ↗'; opacity: .6; }

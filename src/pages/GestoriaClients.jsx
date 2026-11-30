@@ -487,14 +487,25 @@ function SharedSpaceForm({ project, onSave, onClose, saving }) {
     } catch { setCreneauxMsg('Ton agenda n’a pas pu être lu. Ajoute les créneaux à la main.') } finally { setCherche(false) }
   }
   const [p, setP] = useState(() => ({ type: project.type || 'standard', brief: project.brief || [], creneaux: project.creneaux || [],
-    questions: project.questions || [], lecons: project.lecons || [] }))
+    questions: project.questions || [], lecons: project.lecons || [],
+    visiosVendues: project.visiosVendues || 0, dureeVisio: project.dureeVisio || 60, lienVisio: project.lienVisio || '' }))
   const upd = (k, id, field, v) => setP(x => ({ ...x, [k]: x[k].map(r => r.id === id ? { ...r, [field]: v } : r) }))
   const del = (k, id) => setP(x => ({ ...x, [k]: x[k].filter(r => r.id !== id) }))
   return <Dialog title={'Espace partagé · ' + project.nom} onClose={onClose}
     footer={<><span /><button className="mgc-primary" disabled={saving} onClick={() => onSave({ ...project, ...p })}>Enregistrer</button></>}>
     <div className="mgc-form">
       <label>Type de projet <select value={p.type} onChange={e => setP(x => ({ ...x, type: e.target.value }))}>
-        <option value="standard">Projet (outil, mission…)</option><option value="formation">Formation (ajoute le brief et « Mes leçons »)</option></select></label>
+        <option value="standard">Projet (outil, mission…)</option><option value="accompagnement">Accompagnement (conseil, stratégie)</option><option value="formation">Formation (ajoute le brief et « Mes leçons »)</option></select></label>
+
+      <h4>Visios réservées par la cliente</h4>
+      <p className="mgc-muted">Elle choisit un créneau libre de ton agenda (lun–ven, 9 h 30–13 h et 16 h–19 h, au moins 24 h à l’avance). Le rendez-vous s’ajoute à ton agenda du QG et tu es prévenue.</p>
+      <div className="mgc-cols">
+        <label>Visios prévues au devis<input type="number" min="0" max="60" value={p.visiosVendues} onChange={e => setP(x => ({ ...x, visiosVendues: e.target.value }))} /></label>
+        <label>Durée d’une visio<select value={p.dureeVisio} onChange={e => setP(x => ({ ...x, dureeVisio: Number(e.target.value) }))}>
+          {[30, 45, 60, 90].map(m => <option key={m} value={m}>{m < 60 ? m + ' min' : m === 60 ? '1 h' : '1 h 30'}</option>)}</select></label>
+      </div>
+      <label>Lien de ta salle de visio (Google Meet, Zoom…)<input type="url" placeholder="https://meet.google.com/…" value={p.lienVisio} onChange={e => setP(x => ({ ...x, lienVisio: e.target.value }))} /></label>
+      {(project.visios || []).length > 0 && <p className="mgc-muted">Déjà réservées : {(project.visios || []).map(v => v.slice(8, 10) + '/' + v.slice(5, 7) + ' ' + v.slice(11, 16)).join(' · ')}</p>}
 
       <h4>Brief</h4>
       {p.brief.length === 0 && <div className="mgc-row"><span className="mgc-muted">Pas de brief.</span>
@@ -675,6 +686,27 @@ function ProjectCard({ p, client, canSave, toggle, onEdit, onShared, onInvoice, 
   </section>
 }
 
+// Ce qui reste à facturer pour ce client, toujours en haut de sa fiche : échéances pas encore facturées
+// (en retard ou dans les 30 jours) et devis acceptés sans échéancier ni facture.
+function AFacturer({ client, crm, invoices, canSave, onInvoice }) {
+  const today = todayInSpain()
+  const dans30 = new Date(Date.parse(today + 'T12:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
+  const ech = (crm.echeances || []).filter(e => e.clientId === client.id && !e.factureId && (!e.date || e.date <= dans30)).sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+  const devisSeuls = (crm.devis || []).filter(d => d.clientId === client.id && d.statut === 'signe' && !(crm.echeances || []).some(e => e.devisId === d.id) &&
+    !Object.entries(crm.liens || {}).some(([id, l]) => l.clientId === client.id && invoices.some(i => i.id === id)))
+  if (!ech.length && !devisSeuls.length) return null
+  return <section className="fc-facturer" aria-label="À facturer">
+    <strong>À facturer</strong>
+    <ul>{ech.map(e => <li key={e.id} className={e.date && e.date < today ? 'retard' : ''}>
+      <span>{e.label}{e.date ? ' · ' + (e.date < today ? 'prévu le ' + formatDate(e.date) + ', en retard' : 'le ' + formatDate(e.date)) : ''}</span>
+      <b>{money(e.montantCents)}</b>
+      <button className="fc-btn fc-btn-main" disabled={!canSave} onClick={() => onInvoice({ echeance: e })}>Facturer</button></li>)}
+      {devisSeuls.map(d => <li key={d.id}><span>Devis {d.numero} accepté{d.signeLe ? ' le ' + formatDate(d.signeLe) : ''}, aucune facture ni échéancier</span>
+        <b>{money(devisBase(d))}</b>
+        <button className="fc-btn fc-btn-main" disabled={!canSave} onClick={() => onInvoice({ project: crm.projets.find(p => p.id === d.projetId) })}>Facturer</button></li>)}</ul>
+  </section>
+}
+
 function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onBack, onFinance, saving, initialInvoice, onInvoiceDone }) {
   const [tab, setTab] = useState('projets')
   const [editClient, setEditClient] = useState(false)
@@ -730,6 +762,7 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
         <button className="fc-btn fc-btn-main" disabled={!canSave} onClick={() => setInvoiceFor({})}>+ Facture</button>
       </div>
     </section>
+    <AFacturer client={client} crm={crm} invoices={invoices} canSave={canSave} onInvoice={x => setInvoiceFor(x)} />
     <ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
       onTab={t => { setTab(t); setTimeout(() => document.getElementById('mgc-tabs')?.scrollIntoView({ behavior: 'smooth' }), 0) }}
       onIndicateurs={() => setEditIndic(true)} />

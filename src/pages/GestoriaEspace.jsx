@@ -81,7 +81,7 @@ export default function GestoriaEspace({ token }) {
       </div>
 
       {!project && tab !== 'documents' && <p className="esp-card esp-muted">Ton projet arrive bientôt ici.</p>}
-      {project && tab === 'accueil' && <Accueil {...props} aSigner={aSigner} />}
+      {project && tab === 'accueil' && <Accueil {...props} aSigner={aSigner} token={token} />}
       {project && tab === 'actions' && <Actions {...props} />}
       {project && tab === 'visios' && <Visios {...props} />}
       {tab === 'documents' && <Documents {...props} />}
@@ -108,11 +108,11 @@ function phaseIndex(project) {
 function nextVisio(project) {
   const booked = project.creneaux.filter(c => c.reserve && isFuture(c.date)).sort((a, b) => a.date.localeCompare(b.date))[0]
   if (booked) return { date: booked.date, lien: booked.lien, id: booked.id }
-  if (isFuture(project.prochainRdv)) return { date: project.prochainRdv }
+  if (isFuture(project.prochainRdv)) return { date: project.prochainRdv, lien: project.lienVisio }
   return null
 }
 
-function Accueil({ view, project, first, busy, send, go, aSigner }) {
+function Accueil({ view, project, first, busy, send, go, aSigner, token }) {
   const todo = project.actions.filter(a => a.pour === 'client' && !a.fait)
   const amely = project.actions.filter(a => a.pour !== 'client' && !a.fait)
   const phase = phaseIndex(project)
@@ -132,16 +132,9 @@ function Accueil({ view, project, first, busy, send, go, aSigner }) {
 
     {briefOuvert && <Brief project={project} busy={busy} send={send} />}
 
-    <section className="esp-card">
-      <h2>Prochaine visio</h2>
-      {visio ? <>
-        <p className="esp-big">{cap(formatRdv(visio.date))}</p>
-        {visio.lien && <a className="esp-primary" href={visio.lien} target="_blank" rel="noopener noreferrer">Rejoindre la visio</a>}
-      </> : libres.length > 0 ? <>
-        <p className="esp-muted">Choisis le créneau qui t’arrange.</p>
-        <div className="esp-chips">{libres.map(c => <button key={c.id} disabled={busy} onClick={() => send({ op: 'creneau', creneauId: c.id }, 'Visio réservée.')}>{shortRdv(c.date)}</button>)}</div>
-      </> : <p className="esp-muted">Pas encore de date. {first} te propose des créneaux ici très vite.</p>}
-    </section>
+    <Accompagnement view={view} project={project} first={first} go={go} />
+
+<ProchaineVisio project={project} visio={visio} libres={libres} first={first} busy={busy} send={send} token={token} />
 
     <section className="esp-card">
       <div className="esp-between"><h2>Ce que j’attends de toi</h2>{todo.length > 0 && <span className="esp-muted">{todo.length} à faire</span>}</div>
@@ -164,6 +157,8 @@ function Accueil({ view, project, first, busy, send, go, aSigner }) {
       </li>)}</ol>
     </section>}
 
+    <Liens project={project} />
+
     <section className="esp-card esp-write">
       <h2>Une question pour {first} ?</h2>
       <button className="esp-secondary" onClick={() => go('visios')}>Écrire un message</button>
@@ -171,10 +166,85 @@ function Accueil({ view, project, first, busy, send, go, aSigner }) {
 
     <details className="esp-card esp-details">
       <summary>Comment on travaille ensemble</summary>
-      <p>Tu apportes ton expertise, tes contenus et tes validations. {first} construit l’outil, le teste et te forme pour le prendre en main.</p>
-      <p>Entre deux visios, coche tes actions et écris-moi dans l’onglet Échanges : je te réponds directement dans ton espace.</p>
+      {project.type === 'accompagnement'
+        ? <p>{first} analyse, structure et te livre chaque étape. Toi, tu réponds, tu relis et tu valides : c’est ce qui fait avancer ton projet.</p>
+        : <p>Tu apportes ton expertise, tes contenus et tes validations. {first} construit l’outil, le teste et te forme pour le prendre en main.</p>}
+      <p>Tes visios se réservent ici, selon les disponibilités de {first}. Entre deux visios, coche tes actions et écris dans l’onglet Échanges : la réponse arrive directement dans ton espace.</p>
     </details>
   </>
+}
+
+// ---------- Ton accompagnement : le cadre repris du devis ----------
+const nettoie = t => String(t || '').replace(/^[☐☑\s]+/, '')
+function Accompagnement({ view, project, first, go }) {
+  const signes = view.devis.filter(d => d.statut === 'signe')
+  const d = signes.find(x => x.projetId === project.id) || (view.projets.length === 1 ? signes[0] : null)
+  if (!d) return null
+  const inclus = (d.perimetre || []).map(nettoie).filter(t => t && !/^CHOISIS|^Paiement /i.test(t) && !/^Hors forfait/i.test(t))
+  const hors = (d.perimetre || []).map(nettoie).find(t => /^Hors forfait/i.test(t))
+  const ech = view.echeancier
+  const regle = ech.filter(e => e.statut === 'payee').reduce((s, e) => s + e.montantCents, 0)
+  const total = devisBase(d)
+  return <section className="esp-card esp-cadre">
+    <span className="esp-tag ok">Devis {d.numero} accepté{d.signeLe ? ' le ' + formatDate(d.signeLe) : ''}</span>
+    <h2>Ton accompagnement</h2>
+    {d.intro && <p>{d.intro}</p>}
+    {inclus.length > 0 && <><h3>Ce qui est prévu</h3><ul className="esp-inclus">{inclus.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
+    {hors && <p className="esp-muted">{hors}</p>}
+    <dl className="esp-sum">
+      <dt>Montant</dt><dd>{money(total)} HT</dd>
+      {ech.length > 0 && <><dt>Déjà réglé</dt><dd>{money(regle)}</dd><dt>Reste</dt><dd>{money(Math.max(0, total - regle))}</dd></>}
+      {project.visiosVendues > 0 && <><dt>Visios</dt><dd>{project.visios.length} réservée{project.visios.length > 1 ? 's' : ''} sur {project.visiosVendues}</dd></>}
+    </dl>
+    <button className="esp-link" onClick={() => go('documents')}>Mon devis et mes factures</button>
+  </section>
+}
+
+// ---------- Visio : réservation sur les disponibilités de la consultante ----------
+function ProchaineVisio({ project, visio, libres, first, busy, send, token }) {
+  const [dispos, setDispos] = useState(null)
+  const [err, setErr] = useState('')
+  const [choix, setChoix] = useState('')
+  const [tous, setTous] = useState(false)
+  const reste = project.visiosVendues ? project.visiosVendues - project.visios.length : null
+  const charger = () => { setErr(''); setDispos('…'); fetch(api + '?t=' + encodeURIComponent(token) + '&dispos=' + encodeURIComponent(project.id), { cache: 'no-store' })
+    .then(r => r.json().then(j => r.ok ? j : Promise.reject(j))).then(j => setDispos(j.creneaux)).catch(j => { setDispos(null); setErr(j?.error || 'Les disponibilités ne se chargent pas. Réessaie dans un instant.') }) }
+  const reserver = async () => { if (await send({ op: 'reserver_visio', date: choix }, 'Visio réservée. ' + first + ' est prévenue.')) { setDispos(null); setChoix('') } else charger() }
+  const parJour = Array.isArray(dispos) ? dispos.reduce((o, d) => { (o[d.slice(0, 10)] ||= []).push(d); return o }, {}) : {}
+  const jours = Object.keys(parJour)
+  return <section className="esp-card">
+    <h2>Prochaine visio</h2>
+    {visio ? <>
+      <p className="esp-big">{cap(formatRdv(visio.date))}</p>
+      {visio.lien ? <a className="esp-primary" href={visio.lien} target="_blank" rel="noopener noreferrer">Rejoindre la visio</a> : <p className="esp-muted">Le lien de la visio arrive ici avant le rendez-vous.</p>}
+    </> : libres.length > 0 ? <>
+      <p className="esp-muted">Choisis le créneau qui t’arrange.</p>
+      <div className="esp-chips">{libres.map(c => <button key={c.id} disabled={busy} onClick={() => send({ op: 'creneau', creneauId: c.id }, 'Visio réservée.')}>{shortRdv(c.date)}</button>)}</div>
+    </> : reste === 0 ? <p className="esp-muted">Toutes tes visios sont réservées ou passées. Pour en ajouter une, écris à {first}.</p> : <>
+      <p className="esp-muted">{reste ? 'Il te reste ' + reste + ' visio' + (reste > 1 ? 's' : '') + ' de ' + (project.dureeVisio < 60 ? project.dureeVisio + ' min' : project.dureeVisio / 60 + ' h').replace('1.5 h', '1 h 30') + '. ' : ''}Réserve directement selon les disponibilités de {first} (heure de Paris et Bruxelles).</p>
+      {!Array.isArray(dispos) ? <button className="esp-primary" disabled={dispos === '…'} onClick={charger}>{dispos === '…' ? 'Chargement…' : 'Choisir un créneau'}</button> :
+        dispos.length === 0 ? <p className="esp-muted">Aucun créneau libre dans les 15 prochains jours. Écris à {first}, elle t’en propose un.</p> : <>
+          {(tous ? jours : jours.slice(0, 4)).map(j => <div key={j} className="esp-jour"><strong>{cap(formatRdv(j))}</strong>
+            <div className="esp-chips">{parJour[j].map(d => <button key={d} aria-pressed={choix === d} className={choix === d ? 'on' : ''} disabled={busy} onClick={() => setChoix(d)}>{d.slice(11, 16).replace(':', ' h ')}</button>)}</div></div>)}
+          {jours.length > 4 && <button className="esp-link" onClick={() => setTous(v => !v)}>{tous ? 'Moins de dates' : 'Voir d’autres dates'}</button>}
+          {choix && <button className="esp-primary esp-wide" disabled={busy} onClick={reserver}>Réserver le {formatRdv(choix)}</button>}
+        </>}
+      {err && <p className="esp-error" role="alert">{err}</p>}
+    </>}
+  </section>
+}
+
+// ---------- Tes liens ----------
+function Liens({ project }) {
+  const liens = project.documents.filter(d => d.url)
+  if (!liens.length && !project.lienVisio) return null
+  return <section className="esp-card">
+    <h2>Tes liens</h2>
+    <ul className="esp-liens">
+      {liens.map(d => <li key={d.id}><a href={d.url} target="_blank" rel="noopener noreferrer">{d.label}</a></li>)}
+      {project.lienVisio && <li><a href={project.lienVisio} target="_blank" rel="noopener noreferrer">Salle de visio</a></li>}
+    </ul>
+  </section>
 }
 
 function ActionCheck({ a, busy, send }) {
@@ -344,6 +414,8 @@ function PayAcompte({ devis, next: first, emetteur }) {
 function Documents({ view, project, send, busy, token }) {
   const printDevis = d => printDocument({ kind: 'devis', numero: d.numero, date: d.date, validite: d.validite, regime: d.regime, irpf: 0,
     lignes: d.lignes, intro: d.intro, perimetre: d.perimetre, note: d.note, outils: d.outils, echeances: d.echeances, client: view.client, emetteur: view.emetteur })
+  const printFacture = f => printDocument({ kind: 'facture', numero: f.reference, date: f.date, due: f.detail.echeance, regime: f.detail.regime, irpf: Number(f.detail.irpf) || 0,
+    note: f.detail.note, lignes: f.detail.lignes, client: view.client, emetteur: view.emetteur })
   const aSigner = view.devis.filter(d => d.statut === 'envoye')
   const signes = view.devis.filter(d => d.statut === 'signe')
   const payee = label => view.echeancier.some(e => e.statut === 'payee' && e.label === label)
@@ -369,11 +441,12 @@ function Documents({ view, project, send, busy, token }) {
         <ul className="esp-rows">{view.factures.map((f, i) => <li key={i}>
           <strong>{f.reference}</strong><span className="esp-muted">{formatDate(f.date)}</span>
           <span className={'esp-tag ' + (f.payment === 'paid' ? 'ok' : 'warn')}>{f.payment === 'paid' ? 'Réglée' : 'À régler'}</span>
-          <strong>{money(f.amountCents)}</strong></li>)}</ul>}
+          <strong>{money(f.amountCents)}</strong>
+          {f.detail && <button className="esp-link" onClick={() => printFacture(f)}>PDF</button>}</li>)}</ul>}
     </section>
 
     {signes.length > 0 && <section className="esp-card">
-      <h2>Devis acceptés</h2>
+      <h2>Mes devis</h2>
       <ul className="esp-rows">{signes.map(d => <li key={d.id}>
         <strong>{d.numero}</strong><span className="esp-muted">{d.signeLe ? 'accepté le ' + formatDate(d.signeLe) : ''}</span>
         <span>{money(devisBase(d))} HT</span><button className="esp-link" onClick={() => printDevis(d)}>Voir</button></li>)}</ul>

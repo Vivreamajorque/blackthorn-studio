@@ -8,7 +8,11 @@ function invoicesFor(entries, crm, client) {
     .filter(e => e.kind === 'invoice' && (e.entity || 'independent') === 'independent')
     .filter(e => crm.liens[e.id] ? crm.liens[e.id].clientId === client.id : (client.source && e.source === client.source))
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map(e => ({ reference: e.reference, date: e.date, amountCents: e.amountCents, payment: e.payment }))
+    .map(e => {
+      const d = crm.factures?.[e.id]
+      return { reference: e.reference, date: e.date, amountCents: e.amountCents, payment: e.payment,
+        ...(d && { detail: { lignes: d.lignes, echeance: d.echeance, regime: d.regime, irpf: d.irpf, note: d.note } }) }
+    })
 }
 
 function echeancesFor(crm, client, entries) {
@@ -24,7 +28,7 @@ function echeancesFor(crm, client, entries) {
 function devisFor(crm, client) {
   return (crm.devis || []).filter(d => d.clientId === client.id && (d.statut === 'envoye' || d.statut === 'signe'))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-    .map(d => ({ id: d.id, numero: d.numero, date: d.date, validite: d.validite, statut: d.statut, regime: d.regime,
+    .map(d => ({ id: d.id, projetId: d.projetId || '', numero: d.numero, date: d.date, validite: d.validite, statut: d.statut, regime: d.regime,
       lignes: d.lignes, intro: d.intro, perimetre: d.perimetre, note: d.note, outils: d.outils, signeLe: d.signeLe, signePar: d.signePar, lienPaiement: d.lienPaiement,
       echeances: (crm.echeances || []).filter(e => e.devisId ? e.devisId === d.id : e.clientId === client.id).map(e => ({ label: e.label, date: e.date, montantCents: e.montantCents })) }))
 }
@@ -41,6 +45,7 @@ function view(crm, client, entries) {
       plan: p.plan, notes: p.notesPartagees, prochainRdv: p.prochainRdv, rythme: p.rythme,
       documents: p.documents.map(({ id, label, url, fileId, mime, par, date }) => ({ id, label, url, fileId, mime, par, date })),
       type: p.type, brief: p.brief, lecons: p.lecons, questions: p.questions, creneaux: p.creneaux,
+      visiosVendues: p.visiosVendues, dureeVisio: p.dureeVisio, lienVisio: p.lienVisio, visios: p.visios,
     })),
     factures: invoicesFor(entries, crm, client),
     echeancier: echeancesFor(crm, client, entries),
@@ -69,6 +74,16 @@ module.exports = async function handler(req, res) {
     let { revision, data: crm } = await readCrm(blob)
     const client = revision !== null && crm.clients.find(c => c.portalToken === t && c.statut !== 'archive')
     if (!client) return res.status(404).json({ error: 'Espace introuvable' })
+
+    // Créneaux libres pour une visio : calculés à partir de l'agenda d'Amely, jamais ses rendez-vous eux-mêmes.
+    if (req.method === 'GET' && typeof req.query?.dispos === 'string') {
+      const p = crm.projets.find(x => x.id === req.query.dispos && x.clientId === client.id && x.visibleClient)
+      if (!p) return res.status(404).end()
+      try {
+        const { disponibilites } = module.exports.disposForTests || require('../server/dispos.cjs')
+        return res.status(200).json({ duree: p.dureeVisio, creneaux: await disponibilites(crm, p.dureeVisio) })
+      } catch { return res.status(503).json({ error: 'Les disponibilités ne se chargent pas pour le moment. Réessaie dans quelques minutes.' }) }
+    }
 
     // Téléchargement d'un fichier partagé : seulement s'il appartient à un projet visible de CE client.
     if (req.method === 'GET' && typeof req.query?.file === 'string') {
@@ -152,6 +167,23 @@ module.exports = async function handler(req, res) {
         const reserve = body.reserve !== false
         projet.creneaux = projet.creneaux.map(x => x.titre === c.titre ? { ...x, reserve: reserve && x.id === c.id } : x)
         log(`a ${reserve ? 'réservé' : 'libéré'} le créneau « ${c.titre} » (${c.date})`)
+      } else if (op === 'reserver_visio') {
+        const date = String(body.date || '')
+        if (projet.visiosVendues && projet.visios.length >= projet.visiosVendues) return res.status(403).json({ error: 'Toutes les visios prévues sont déjà réservées. Écris à ta consultante pour en ajouter.' })
+        if (projet.prochainRdv && projet.prochainRdv.slice(0, 16) > new Date(Date.now() + 3600e3).toISOString().slice(0, 16) && projet.visios.includes(projet.prochainRdv.slice(0, 16))) return res.status(403).json({ error: 'Tu as déjà une visio réservée. Elle doit avoir lieu avant d’en réserver une autre.' })
+        const { disponibilites } = module.exports.disposForTests || require('../server/dispos.cjs')
+        let libres
+        try { libres = await disponibilites(crm, projet.dureeVisio) } catch { return res.status(503).json({ error: 'Réservation impossible pour le moment. Réessaie dans quelques minutes.' }) }
+        if (!libres.includes(date)) return res.status(409).json({ error: 'Ce créneau vient d’être pris. Choisis-en un autre.' })
+        projet.prochainRdv = date
+        projet.visios = [...projet.visios, date]
+        const fin = new Date(Date.parse(date + ':00Z') + projet.dureeVisio * 60000).toISOString().slice(0, 16)
+        crm.agenda = { ...crm.agenda, importes: [...(crm.agenda.importes || []), { id: 'visio-' + projet.id + '-' + date, source: 'Le QG', titre: 'Visio ' + client.nom + ' · ' + projet.nom, debut: date, fin, lieu: projet.lienVisio || '' }] }
+        const msgs = crm.messages && typeof crm.messages === 'object' ? crm.messages : { items: [] }
+        const quand = new Date(date + ':00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + ' à ' + date.slice(11, 16).replace(':', ' h ')
+        crm.messages = { ...msgs, items: [{ id: 'client:visio-' + projet.id + '-' + date, source: 'client', de: client.nom, sujet: 'A réservé une visio le ' + quand,
+          apercu: projet.nom + (projet.visiosVendues ? ' · visio ' + projet.visios.length + ' sur ' + projet.visiosVendues : '') + (projet.lienVisio ? '' : ' · ajoute le lien de visio dans le projet'), date: new Date(Date.now() + 3600e3).toISOString().slice(0, 16), lien: '', clientId: client.id, vu: false }, ...(msgs.items || [])].slice(0, 60) }
+        log(`a réservé une visio le ${date.replace('T', ' à ')}`)
       } else return res.status(400).json({ error: 'Opération inconnue' })
       crm = cleanCrm(crm)
       try { await writeCrm(blob, crm, revision) }
