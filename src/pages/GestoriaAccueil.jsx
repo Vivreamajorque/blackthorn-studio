@@ -3,6 +3,7 @@ import { money, baseCents, clientPotential, uid, useLivementor } from '../lib/ge
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { QUADRANTS, AGENTS, matrice, dateCourte } from '../lib/gestoria-matrice.mjs'
 import { appliquerProposition, refuserProposition, TYPE_LABEL } from '../lib/gestoria-propositions.mjs'
+import { sessionsDuJour, duree } from '../lib/gestoria-sessions.mjs'
 import '@fontsource-variable/bricolage-grotesque'
 import './gestoria-accueil.css'
 import './gestoria-journee.css'
@@ -183,60 +184,6 @@ function AjoutCarte({ carte, canSave, act, today }) {
 }
 
 // ---------- Ma journée : des sessions de travail, une par client ou par sujet ----------
-const MOTS_VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'pour', 'mon', 'ma', 'mes', 'via', 'outil', 'projet', 'suivi', 'premiere', 'formation', 'base', 'espace', 'parents', 'communication', 'marketing', 'france', 'locale', 'activation', 'ressources', 'unifiee', 'livementor', 'instant', 'present'])
-function motsDuClient(c, crm) {
-  const mots = new Set()
-  const ajoute = t => plat(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !MOTS_VIDES.has(w)).forEach(w => mots.add(w))
-  ajoute(c.nom); ajoute(String(c.contact || '').split(/[ ,]/)[0])
-  for (const p of crm.projets || []) if (p.clientId === c.id && ['en_cours', 'a_demarrer'].includes(p.statut)) ajoute(String(p.nom).split(/[—(-]/)[0])
-  return mots
-}
-const SUJETS = {
-  livementor: { nom: 'LiveMentor', lettre: 'L', couleur: '#c0457a', go: 'livementor', page: 'Ouvrir LiveMentor' },
-  compta: { nom: 'Compta', lettre: '€', couleur: '#b5651d', go: 'finance', page: 'Ouvrir la compta' },
-  developper: { nom: 'Développer', lettre: 'D', couleur: '#7a4bb0', go: 'prospection', page: 'Ouvrir Développer' },
-  messages: { nom: 'Messages', lettre: 'M', couleur: '#24527a', go: null },
-  divers: { nom: 'Perso et divers', lettre: 'P', couleur: '#6b7a3a', go: null },
-}
-const COULEURS_CLIENTS = ['#2e7d72', '#24527a', '#8a5a2b', '#5b6b2e', '#7a3b5c', '#3d5a80']
-const duree = min => { const m = Math.max(5, Math.round(min / 5) * 5); return '~' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '')) }
-
-export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
-  const clients = (crm.clients || []).filter(c => c.statut !== 'archive')
-  const lm = clients.find(c => plat(c.nom).includes('livementor'))
-  const mots = clients.filter(c => c !== lm).map(c => [c, motsDuClient(c, crm)])
-  const trouve = texte => { const t = plat(texte).split(/[^a-z0-9]+/); return mots.find(([, ms]) => t.some(w => ms.has(w)))?.[0] }
-  const cle = i => {
-    if (i.domaine === 'compta') return 'compta'
-    if (i.domaine === 'livementor' || (lm && i.clientId === lm.id)) return 'livementor'
-    if (i.clientId) return 'c:' + i.clientId
-    if (plat(i.titre + ' ' + (i.detail || '')).includes('livementor')) return 'livementor'
-    const c = trouve(i.titre + ' ' + (i.detail || '').slice(0, 120))
-    if (c) return 'c:' + c.id
-    if (i.domaine === 'commercial' || i.domaine === 'communication') return 'developper'
-    return 'divers'
-  }
-  const S = {}
-  const get = k => S[k] ||= { k, maintenant: [], ensuite: [], valider: [], messages: [], rdv: [] }
-  const proche = i => i.echeance && i.echeance <= addDays(today, 2)
-  for (const i of m.faire) get(cle(i)).maintenant.push(i)
-  for (const i of [...m.planifier, ...m.deleguer]) (proche(i) ? get(cle(i)).maintenant : get(cle(i)).ensuite).push(i)
-  for (const p of (crm.propositions || []).filter(p => p.statut === 'a_valider')) get(p.clientId && (!lm || p.clientId !== lm.id) ? 'c:' + p.clientId : 'livementor').valider.push(p)
-  for (const x of msgs) {
-    const c = x.clientId ? clients.find(y => y.id === x.clientId) : trouve(x.de + ' ' + x.sujet)
-    get(c ? (lm && c.id === lm.id ? 'livementor' : 'c:' + c.id) : 'messages').messages.push(x)
-  }
-  for (const e of todayEvents) { const c = trouve(e.title); if (c) get('c:' + c.id).rdv.push(e) }
-  return Object.values(S).map((s, n) => {
-    const c = s.k.startsWith('c:') ? clients.find(x => x.id === s.k.slice(2)) : null
-    const sujet = c ? { nom: c.nom, lettre: c.nom[0].toUpperCase(), couleur: COULEURS_CLIENTS[clients.indexOf(c) % COULEURS_CLIENTS.length], go: 'clients', page: 'Ouvrir la fiche de ' + c.nom } : SUJETS[s.k]
-    const minutes = s.valider.length * 3 + s.maintenant.length * 15 + s.messages.length * 3
-    const morceaux = [s.valider.length && s.valider.length + ' à valider', s.maintenant.length && s.maintenant.length + ' à faire', s.messages.length && s.messages.length + ' message' + (s.messages.length > 1 ? 's' : ''), s.rdv.length && 'RDV ' + s.rdv[0].start.slice(11, 16)].filter(Boolean)
-    const premier = s.valider[0]?.titre || s.maintenant[0]?.titre || (s.messages[0] && s.messages[0].de + ' · ' + s.messages[0].sujet) || s.ensuite[0]?.titre || ''
-    return { ...s, ...sujet, client: c, minutes, duree: duree(minutes), resume: morceaux.join(' · ') || 'Rien d’urgent', premier, poids: s.maintenant.length * 3 + s.valider.length * 2 + s.messages.length + s.rdv.length * 3 }
-  }).filter(s => s.minutes > 0 || s.rdv.length).sort((a, b) => (b.k === 'divers' ? -1 : 0) - (a.k === 'divers' ? -1 : 0) || b.poids - a.poids)
-}
-
 function Sessions({ sessions, crm, saveCrm, canSave, act, onGo }) {
   const [open, setOpen] = useState(null)
   const s = sessions.find(x => x.k === open)
