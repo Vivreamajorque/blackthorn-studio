@@ -28,7 +28,10 @@ export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
   const mots = clients.filter(c => c !== lm).map(c => [c, motsDuClient(c, crm)])
   const trouve = texte => { const t = plat(texte).split(/[^a-z0-9]+/); if (lm && t.includes('livementor')) return lm; return mots.find(([, ms]) => t.some(w => ms.has(w)))?.[0] }
   // Quatre piliers : Clients (une session par client), Développer, Compta, Communication. Le reste va dans Perso.
+  const ranges = crm.alfred?.ranges || {}
+  const valide = k => k && (!k.startsWith('c:') || clients.some(c => 'c:' + c.id === k))
   const cle = i => {
+    if (valide(ranges[i.id])) return ranges[i.id]
     if (i.domaine === 'compta') return 'compta'
     if (i.domaine === 'communication') return 'communication'
     if (i.domaine === 'livementor' && lm) return 'c:' + lm.id
@@ -45,6 +48,7 @@ export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
   for (const i of [...m.planifier, ...m.deleguer]) (proche(i) ? get(cle(i)).maintenant : get(cle(i)).ensuite).push(i)
   for (const p of (crm.propositions || []).filter(p => p.statut === 'a_valider')) get(p.clientId ? 'c:' + p.clientId : 'divers').valider.push(p)
   for (const x of msgs) {
+    if (valide(ranges[x.id])) { get(ranges[x.id]).messages.push(x); continue }
     const c = x.clientId ? clients.find(y => y.id === x.clientId) : x.source === 'livementor' ? lm : trouve(x.de + ' ' + x.sujet)
     get(c ? 'c:' + c.id : x.source === 'malt' ? 'developper' : /instagram|linkedin|facebook|tiktok/i.test(x.de + ' ' + x.sujet) ? 'communication' : 'divers').messages.push(x)
   }
@@ -74,4 +78,10 @@ export function blocsDeLAgenda(events) {
     id: 'g-' + e.id, debut: e.start.slice(11, 16), fin: (e.end && e.end.slice(0, 10) === e.start.slice(0, 10) ? e.end.slice(11, 16) : '23:59'),
     pilier: pilierDuTitre(e.title), titre: e.title, google: true,
   }))
+}
+
+// Où Amely peut ranger un élément : chaque client actif, puis les piliers.
+export function destinations(crm) {
+  return [...(crm.clients || []).filter(c => c.statut !== 'archive').map(c => ({ k: 'c:' + c.id, nom: c.nom })),
+    { k: 'compta', nom: 'Compta' }, { k: 'developper', nom: 'Développer' }, { k: 'communication', nom: 'Communication' }, { k: 'divers', nom: 'Perso' }]
 }

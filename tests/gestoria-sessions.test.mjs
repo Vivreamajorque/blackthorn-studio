@@ -56,3 +56,13 @@ test('blocs posés dans Google Agenda', () => {
   const b = blocsDeLAgenda([{ id: 'e1', title: 'Clients', start: '2026-12-01T09:00', end: '2026-12-01T11:30' }, { id: 'e2', title: 'Perso', start: '2026-12-01', allDay: true }])
   assert.deepEqual(b.map(x => [x.pilier, x.debut, x.fin]), [['clients', '09:00', '11:30']])
 })
+
+test('Amely range un élément ailleurs : sa correction prime', () => {
+  const c = { clients: [{ id: 'n', nom: 'Nisha' }, { id: 'v', nom: 'L’instant Présent', contact: 'Vanessa' }], projets: [], propositions: [],
+    alfred: { ranges: { t1: 'c:v', m1: 'divers', t2: 'c:inconnu' } } }
+  const m = { faire: [{ id: 't1', titre: 'Relire le questionnaire de Nisha' }, { id: 't2', titre: 'Payer la cantine', domaine: 'compta' }], planifier: [], deleguer: [], plus_tard: [] }
+  const s = sessionsDuJour({ m, crm: c, msgs: [{ id: 'm1', source: 'client', clientId: 'n', de: 'Nisha', sujet: 'Photo' }], todayEvents: [], today: '2026-11-30' })
+  assert.equal(s.find(x => x.k === 'c:v').maintenant[0].id, 't1')
+  assert.equal(s.find(x => x.k === 'divers').messages[0].id, 'm1')
+  assert.equal(s.find(x => x.k === 'compta').maintenant[0].id, 't2', 'une destination inconnue est ignorée')
+})

@@ -3,7 +3,7 @@ import { money, baseCents, clientPotential, uid, useLivementor } from '../lib/ge
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { QUADRANTS, AGENTS, matrice, dateCourte } from '../lib/gestoria-matrice.mjs'
 import { appliquerProposition, refuserProposition, TYPE_LABEL } from '../lib/gestoria-propositions.mjs'
-import { sessionsDuJour, duree, blocsDeLAgenda } from '../lib/gestoria-sessions.mjs'
+import { sessionsDuJour, duree, blocsDeLAgenda, destinations } from '../lib/gestoria-sessions.mjs'
 import '@fontsource-variable/bricolage-grotesque'
 import './gestoria-accueil.css'
 import './gestoria-journee.css'
@@ -25,6 +25,16 @@ function useActions(crm, saveCrm, today) {
   const saveAlfred = (fn, msg) => saveCrm(d => ({ ...d, alfred: fn(d.alfred || {}) }), msg)
   return {
     give: (texte, fichier) => saveAlfred(a => ({ ...a, inbox: [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16), texte, traite: false, ...(fichier && { fichier }) }] }), fichier ? 'Document confié à Alfred, il le range à son prochain passage.' : 'Confié à Alfred.'),
+    // Ranger ailleurs (un client ou un pilier) : la correction est gardée, et Alfred l'apprend.
+    ranger: (item, k, nom) => saveCrm(d => {
+      const DOM = { compta: 'compta', developper: 'commercial', communication: 'communication', divers: 'perso' }
+      const regle = '« ' + String(item.titre || item.sujet || '').slice(0, 80) + ' » va dans ' + nom
+      const al = d.alfred || {}
+      return { ...d,
+        taches: (d.taches || []).map(t => t.id !== item.id ? t : k.startsWith('c:') ? { ...t, clientId: k.slice(2), domaine: 'clients' } : { ...t, clientId: '', domaine: DOM[k] }),
+        alfred: { ...al, ranges: { ...al.ranges, [item.id]: k },
+          profil: [...(al.profil || []).filter(p => p.texte !== regle), { id: uid('apr'), texte: 'Amely a rangé ' + regle, le: today }].slice(-80) } }
+    }, 'Rangé dans ' + nom + '. Alfred s’en souviendra.'),
     move: (item, q) => item.quadrant === q ? null : item.auto
       ? saveAlfred(a => ({ ...a, deplaces: { ...a.deplaces, [item.id]: q } }))
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, quadrant: q } : t) })),
@@ -56,7 +66,7 @@ function DayRibbon({ events, today }) {
   </div>
 }
 
-function Item({ i, canSave, act, onGo }) {
+function Item({ i, canSave, act, onGo, cibles, ici }) {
   const agent = i.agent && AGENTS.find(a => a.id === i.agent)?.nom
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
   return <li className={'mj-item q-' + i.quadrant}>
@@ -66,8 +76,10 @@ function Item({ i, canSave, act, onGo }) {
       {(i.detail || agent || by) && <small className="acc-detail">{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
     </div>
     {i.facturer && <button className="mj-facturer" disabled={!canSave} onClick={() => onGo('clients', i.clientId, i.facturer)}>Facturer</button>}
-    <select aria-label="Déplacer" value={i.quadrant} disabled={!canSave} onChange={e => act.move(i, e.target.value)}>
-      {QUADRANTS.map(x => <option key={x.id} value={x.id}>{x.titre}</option>)}</select>
+    {cibles ? <select aria-label={'Ranger ailleurs : ' + i.titre} value="" disabled={!canSave} onChange={e => { const c = cibles.find(x => x.k === e.target.value); if (c) act.ranger(i, c.k, c.nom) }}>
+      <option value="">Ranger ailleurs…</option>{cibles.filter(c => c.k !== ici).map(c => <option key={c.k} value={c.k}>{c.nom}</option>)}</select>
+      : <select aria-label="Déplacer" value={i.quadrant} disabled={!canSave} onChange={e => act.move(i, e.target.value)}>
+      {QUADRANTS.map(x => <option key={x.id} value={x.id}>{x.titre}</option>)}</select>}
   </li>
 }
 
@@ -130,6 +142,7 @@ function Cartes({ m, crm, saveCrm, canSave, act, onGo, msgs, projets, today }) {
     const k = e => { if (e.key === 'Escape') setOpen(null) }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open])
+  const cibles = destinations(crm)
   const effacer = x => saveCrm(d => ({ ...d, messages: { ...d.messages, items: (d.messages?.items || []).map(y => y.id === x.id ? { ...y, vu: true } : y) } }), 'Message effacé.')
   return <>
     <section className="cx-grid" aria-label="Tes domaines">
@@ -288,14 +301,16 @@ function Sessions({ sessions, crm, saveCrm, canSave, act, onGo }) {
           <button className="cx-close" onClick={() => setOpen(null)} aria-label="Fermer">×</button></header>
         {s.rdv.length > 0 && <p className="se-rdv">Rendez-vous aujourd’hui : {s.rdv.map(e => e.start.slice(11, 16) + ' · ' + e.title).join(' ; ')}</p>}
         {s.valider.length > 0 && <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} ids={s.valider.map(p => p.id)} />}
-        {s.maintenant.length > 0 && <><h3>À faire maintenant</h3><ul className="mj-list">{s.maintenant.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></>}
+        {s.maintenant.length > 0 && <><h3>À faire maintenant</h3><ul className="mj-list">{s.maintenant.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} cibles={cibles} ici={s.k} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></>}
         {s.messages.length > 0 && <><h3>Messages</h3><ul className="cx-msgs">{s.messages.map(x => <li key={x.id}>
           <div><span className={'acc-src s-' + x.source}>{SRC[x.source]}</span> <strong>{x.sujet}</strong>
             <small>{x.de}{x.date ? ' · ' + ago(x.date) : ''}</small>{x.apercu && <p>{x.apercu}</p>}</div>
           <div className="cx-msg-act">{x.lien && <a href={x.lien} target="_blank" rel="noreferrer">Ouvrir</a>}
-            <button disabled={!canSave} onClick={() => effacer(x)}>Ranger</button></div></li>)}</ul></>}
+            <select aria-label={'Mettre ailleurs : ' + x.sujet} value="" disabled={!canSave} onChange={e => { const c = cibles.find(y => y.k === e.target.value); if (c) act.ranger({ ...x, titre: x.de + ' · ' + x.sujet }, c.k, c.nom) }}>
+              <option value="">Mettre ailleurs…</option>{cibles.filter(c => c.k !== s.k).map(c => <option key={c.k} value={c.k}>{c.nom}</option>)}</select>
+            <button disabled={!canSave} onClick={() => effacer(x)}>Traité</button></div></li>)}</ul></>}
         {s.ensuite.length > 0 && <details className="mj-more"><summary>Plus tard ({s.ensuite.length})</summary>
-          <ul className="mj-list">{s.ensuite.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></details>}
+          <ul className="mj-list">{s.ensuite.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} cibles={cibles} ici={s.k} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></details>}
         {s.go && <button className="cx-go" onClick={() => { setOpen(null); onGo(s.go, s.client?.id) }}>{s.page}</button>}
       </section>
     </div>}

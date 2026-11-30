@@ -168,6 +168,8 @@ function cleanAlfred(a) {
     profil: (Array.isArray(a.profil) ? a.profil : []).filter(x => x && str(x.texte).trim()).slice(-80).map(x => ({ id: id(x.id) || newId('apr'), texte: str(x.texte, 300).trim(), le: date(x.le) })),
     // Éléments automatiques déplacés ou écartés depuis l'accueil.
     deplaces: map(a.deplaces, v => oneOf(v, QUADRANTS, '')),
+    // Rangements corrigés par Amely (élément → client ou pilier) : ils priment sur le classement automatique.
+    ranges: map(a.ranges, v => /^(c:[\w-]{1,40}|compta|developper|communication|divers)$/.test(String(v)) ? String(v) : ''),
     ecartes: map(a.ecartes, v => date(v)),
     // Priorités du jour cochées « C'est fait » dans l'encart d'Alfred.
     prioFaites: (Array.isArray(a.prioFaites) ? a.prioFaites : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le) })),
