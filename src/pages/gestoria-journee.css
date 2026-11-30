@@ -222,3 +222,41 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .av-ok { background: #103c42; color: #fff; border: 0; border-radius: 999px; min-height: 44px; padding: 0 18px; font-weight: 700; cursor: pointer; }
 .av-no { background: none; border: 1px solid var(--ligne); border-radius: 999px; min-height: 44px; padding: 0 16px; cursor: pointer; }
 .av-ok:disabled, .av-no:disabled { opacity: .5; }
+
+/* ---------- Ma journée, version sessions ---------- */
+.j-sous { margin: 4px 0 0; color: var(--gris); font-size: .95rem; }
+.j-chiffres { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; background: none; border: 1px solid var(--ligne); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: .85rem; color: var(--gris); cursor: pointer; align-self: flex-end; }
+.j-chiffres .warn { color: #b4532a; font-weight: 600; }
+.j-vide { margin-bottom: 16px; }
+.j-vide input { font-size: 1rem; }
+.j-dabord { background: #fff; border: 2px solid #b4532a; border-radius: 18px; padding: 16px 18px; margin-bottom: 22px; }
+.j-dabord .j-label { color: #b4532a; font-weight: 700; margin: 0 0 4px; }
+.j-dabord h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 12px; }
+.j-dabord.fait { border-color: var(--ligne); }
+.j-dabord .j-btn-on { background: #103c42; color: #fff; }
+.j-dabord .j-btn-ghost { color: #103c42; border-color: var(--ligne); }
+.se-list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
+.se-card { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: left; background: #fff; border: 1px solid var(--ligne); border-radius: 16px; padding: 14px 16px; font: inherit; color: inherit; cursor: pointer; }
+.se-card:hover { border-color: var(--c); }
+.se-card:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+.se-pastille { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); font-weight: 700; }
+.se-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.se-ligne { display: flex; justify-content: space-between; gap: 10px; }
+.se-ligne strong { font-size: 1.05rem; }
+.se-duree { color: var(--gris); font-size: .85rem; white-space: nowrap; }
+.se-resume { font-size: .9rem; color: var(--c); font-weight: 600; }
+.se-premier { font-size: .88rem; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-chev { color: var(--gris); font-size: 1.4rem; line-height: 40px; }
+.se-vide { color: var(--gris); margin: 0 0 20px; }
+.se-panel h2 small { display: block; font-size: .8rem; font-weight: 400; color: var(--gris); }
+.se-panel h3 { margin: 18px 0 8px; }
+.se-rdv { background: #f4f8f7; border-radius: 10px; padding: 8px 12px; margin: 8px 0 0; }
+.se-panel .av { margin: 0; }
+.se-panel .av-item .av-ok { background: #103c42 !important; color: #fff !important; }
+.j-tout { margin-top: 8px; }
+.j-tout > summary { cursor: pointer; color: var(--gris); padding: 10px 0; }
+.j-brief-plat { color: var(--gris); }
+.j-rapport-plat { padding-left: 18px; display: grid; gap: 4px; font-size: .92rem; }
+.j-semaine > summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; }
+.j-semaine > summary h2 { margin: 0; }
+.j-semaine[open] > summary { margin-bottom: 10px; }

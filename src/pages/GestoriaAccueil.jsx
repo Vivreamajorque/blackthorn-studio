@@ -182,6 +182,105 @@ function AjoutCarte({ carte, canSave, act, today }) {
     <button disabled={!canSave || !t.trim()} onClick={ok}>OK</button></div>
 }
 
+// ---------- Ma journée : des sessions de travail, une par client ou par sujet ----------
+const MOTS_VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'pour', 'mon', 'ma', 'mes', 'via', 'outil', 'projet', 'suivi', 'premiere', 'formation', 'base', 'espace', 'parents', 'communication', 'marketing', 'france', 'locale', 'activation', 'ressources', 'unifiee', 'livementor', 'instant', 'present'])
+function motsDuClient(c, crm) {
+  const mots = new Set()
+  const ajoute = t => plat(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !MOTS_VIDES.has(w)).forEach(w => mots.add(w))
+  ajoute(c.nom); ajoute(String(c.contact || '').split(/[ ,]/)[0])
+  for (const p of crm.projets || []) if (p.clientId === c.id && ['en_cours', 'a_demarrer'].includes(p.statut)) ajoute(String(p.nom).split(/[—(-]/)[0])
+  return mots
+}
+const SUJETS = {
+  livementor: { nom: 'LiveMentor', lettre: 'L', couleur: '#c0457a', go: 'livementor', page: 'Ouvrir LiveMentor' },
+  compta: { nom: 'Compta', lettre: '€', couleur: '#b5651d', go: 'finance', page: 'Ouvrir la compta' },
+  developper: { nom: 'Développer', lettre: 'D', couleur: '#7a4bb0', go: 'prospection', page: 'Ouvrir Développer' },
+  messages: { nom: 'Messages', lettre: 'M', couleur: '#24527a', go: null },
+  divers: { nom: 'Perso et divers', lettre: 'P', couleur: '#6b7a3a', go: null },
+}
+const COULEURS_CLIENTS = ['#2e7d72', '#24527a', '#8a5a2b', '#5b6b2e', '#7a3b5c', '#3d5a80']
+const duree = min => { const m = Math.max(5, Math.round(min / 5) * 5); return '~' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '')) }
+
+export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
+  const clients = (crm.clients || []).filter(c => c.statut !== 'archive')
+  const lm = clients.find(c => plat(c.nom).includes('livementor'))
+  const mots = clients.filter(c => c !== lm).map(c => [c, motsDuClient(c, crm)])
+  const trouve = texte => { const t = plat(texte).split(/[^a-z0-9]+/); return mots.find(([, ms]) => t.some(w => ms.has(w)))?.[0] }
+  const cle = i => {
+    if (i.domaine === 'compta') return 'compta'
+    if (i.domaine === 'livementor' || (lm && i.clientId === lm.id)) return 'livementor'
+    if (i.clientId) return 'c:' + i.clientId
+    if (plat(i.titre + ' ' + (i.detail || '')).includes('livementor')) return 'livementor'
+    const c = trouve(i.titre + ' ' + (i.detail || '').slice(0, 120))
+    if (c) return 'c:' + c.id
+    if (i.domaine === 'commercial' || i.domaine === 'communication') return 'developper'
+    return 'divers'
+  }
+  const S = {}
+  const get = k => S[k] ||= { k, maintenant: [], ensuite: [], valider: [], messages: [], rdv: [] }
+  const proche = i => i.echeance && i.echeance <= addDays(today, 2)
+  for (const i of m.faire) get(cle(i)).maintenant.push(i)
+  for (const i of [...m.planifier, ...m.deleguer]) (proche(i) ? get(cle(i)).maintenant : get(cle(i)).ensuite).push(i)
+  for (const p of (crm.propositions || []).filter(p => p.statut === 'a_valider')) get(p.clientId && (!lm || p.clientId !== lm.id) ? 'c:' + p.clientId : 'livementor').valider.push(p)
+  for (const x of msgs) {
+    const c = x.clientId ? clients.find(y => y.id === x.clientId) : trouve(x.de + ' ' + x.sujet)
+    get(c ? (lm && c.id === lm.id ? 'livementor' : 'c:' + c.id) : 'messages').messages.push(x)
+  }
+  for (const e of todayEvents) { const c = trouve(e.title); if (c) get('c:' + c.id).rdv.push(e) }
+  return Object.values(S).map((s, n) => {
+    const c = s.k.startsWith('c:') ? clients.find(x => x.id === s.k.slice(2)) : null
+    const sujet = c ? { nom: c.nom, lettre: c.nom[0].toUpperCase(), couleur: COULEURS_CLIENTS[clients.indexOf(c) % COULEURS_CLIENTS.length], go: 'clients', page: 'Ouvrir la fiche de ' + c.nom } : SUJETS[s.k]
+    const minutes = s.valider.length * 3 + s.maintenant.length * 15 + s.messages.length * 3
+    const morceaux = [s.valider.length && s.valider.length + ' à valider', s.maintenant.length && s.maintenant.length + ' à faire', s.messages.length && s.messages.length + ' message' + (s.messages.length > 1 ? 's' : ''), s.rdv.length && 'RDV ' + s.rdv[0].start.slice(11, 16)].filter(Boolean)
+    const premier = s.valider[0]?.titre || s.maintenant[0]?.titre || (s.messages[0] && s.messages[0].de + ' · ' + s.messages[0].sujet) || s.ensuite[0]?.titre || ''
+    return { ...s, ...sujet, client: c, minutes, duree: duree(minutes), resume: morceaux.join(' · ') || 'Rien d’urgent', premier, poids: s.maintenant.length * 3 + s.valider.length * 2 + s.messages.length + s.rdv.length * 3 }
+  }).filter(s => s.minutes > 0 || s.rdv.length).sort((a, b) => (b.k === 'divers' ? -1 : 0) - (a.k === 'divers' ? -1 : 0) || b.poids - a.poids)
+}
+
+function Sessions({ sessions, crm, saveCrm, canSave, act, onGo }) {
+  const [open, setOpen] = useState(null)
+  const s = sessions.find(x => x.k === open)
+  useEffect(() => {
+    if (!open) return
+    const k = e => { if (e.key === 'Escape') setOpen(null) }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [open])
+  useEffect(() => { if (open && !s) setOpen(null) }, [open, s])
+  const effacer = x => saveCrm(d => ({ ...d, messages: { ...d.messages, items: (d.messages?.items || []).map(y => y.id === x.id ? { ...y, vu: true } : y) } }), 'Message rangé.')
+  if (!sessions.length) return <p className="se-vide">Aucune session aujourd’hui. Tout est à jour : avance ce qui compte pour toi.</p>
+  return <>
+    <ul className="se-list">{sessions.map(x => <li key={x.k}>
+      <button className="se-card" style={{ '--c': x.couleur }} onClick={() => setOpen(x.k)}>
+        <span className="se-pastille" aria-hidden="true">{x.lettre}</span>
+        <span className="se-txt">
+          <span className="se-ligne"><strong>{x.nom}</strong><span className="se-duree">{x.minutes ? x.duree : ''}</span></span>
+          <span className="se-resume">{x.resume}</span>
+          {x.premier && <span className="se-premier">{x.premier}</span>}
+        </span>
+        <span className="se-chev" aria-hidden="true">›</span>
+      </button>
+    </li>)}</ul>
+
+    {s && <div className="cx-veil" onClick={e => { if (e.target === e.currentTarget) setOpen(null) }}>
+      <section className="cx-panel se-panel" role="dialog" aria-modal="true" aria-label={'Session ' + s.nom} style={{ '--c': s.couleur }}>
+        <header><span className="cx-pastille" aria-hidden="true">{s.lettre}</span><h2>{s.nom}<small>Session · {s.duree}</small></h2>
+          <button className="cx-close" onClick={() => setOpen(null)} aria-label="Fermer">×</button></header>
+        {s.rdv.length > 0 && <p className="se-rdv">Rendez-vous aujourd’hui : {s.rdv.map(e => e.start.slice(11, 16) + ' · ' + e.title).join(' ; ')}</p>}
+        {s.valider.length > 0 && <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} ids={s.valider.map(p => p.id)} />}
+        {s.maintenant.length > 0 && <><h3>À faire maintenant</h3><ul className="mj-list">{s.maintenant.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></>}
+        {s.messages.length > 0 && <><h3>Messages</h3><ul className="cx-msgs">{s.messages.map(x => <li key={x.id}>
+          <div><span className={'acc-src s-' + x.source}>{SRC[x.source]}</span> <strong>{x.sujet}</strong>
+            <small>{x.de}{x.date ? ' · ' + ago(x.date) : ''}</small>{x.apercu && <p>{x.apercu}</p>}</div>
+          <div className="cx-msg-act">{x.lien && <a href={x.lien} target="_blank" rel="noreferrer">Ouvrir</a>}
+            <button disabled={!canSave} onClick={() => effacer(x)}>Ranger</button></div></li>)}</ul></>}
+        {s.ensuite.length > 0 && <details className="mj-more"><summary>Plus tard ({s.ensuite.length})</summary>
+          <ul className="mj-list">{s.ensuite.map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={g => { setOpen(null); onGo(g, i.clientId) }} />)}</ul></details>}
+        {s.go && <button className="cx-go" onClick={() => { setOpen(null); onGo(s.go, s.client?.id) }}>{s.page}</button>}
+      </section>
+    </div>}
+  </>
+}
+
 export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }) {
   const today = todayInSpain()
   const year = Number(today.slice(0, 4))
@@ -267,52 +366,53 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const goalMois = Math.round(goal / 12)
   const pct = Math.min(100, Math.round((avant2027 ? billed / goalMois : billed2027 / goal) * 100))
 
+  const sessions = sessionsDuJour({ m, crm, msgs, todayEvents, today })
+  const totalMin = sessions.reduce((t, x) => t + x.minutes, 0)
+  const nbValider = (crm.propositions || []).filter(p => p.statut === 'a_valider').length
+
   return <div className="j">
     <header className="j-top">
       <div className="j-hello">
         <p className="j-date">{(d => d[0].toUpperCase() + d.slice(1))(new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
         <h1>{hello()} Amely</h1>
+        <p className="j-sous">{sessions.length ? 'Ta journée : ' + sessions.length + ' session' + (sessions.length > 1 ? 's' : '') + ', ' + duree(totalMin).slice(1) + (nbValider ? ' · ' + nbValider + ' à valider' : '') : 'Tout est à jour.'}</p>
       </div>
-      <nav className="j-kpis" aria-label="Chiffres clés">
-        <button onClick={() => onGo('pilotage')}><span>Facturé en {moisNom}</span><strong>{money(billed)}</strong></button>
-        <button onClick={() => onGo('pilotage')}><span>À venir</span><strong>{money(coming)}</strong></button>
-        <button onClick={() => onGo('finance')} className={due ? 'warn' : ''}><span>À encaisser</span><strong>{money(due)}</strong></button>
-        <button onClick={() => onGo('pilotage')} className="j-goal"><span>{avant2027 ? 'Rythme 2027 · ' + money(goalMois) + '/mois' : 'Objectif 2027'}</span><strong>{pct} %</strong><i aria-hidden="true"><i style={{ width: pct + '%' }} /></i></button>
-      </nav>
+      <button className="j-chiffres" onClick={() => onGo('pilotage')} title="Voir le pilotage">
+        <span>{money(billed)} facturés en {moisNom}</span>
+        {due > 0 && <span className="warn">{money(due)} à encaisser</span>}
+        <span>{avant2027 ? 'Rythme 2027' : 'Objectif 2027'} : {pct} %</span>
+      </button>
     </header>
 
     <div className="j-layout">
       <div className="j-main">
-        <section className={'j-focus' + (priorite ? '' : ' calme')}>
-          <div className="j-focus-alfred" aria-hidden="true"><Alfred size={96} mood={prioFaite ? 'fier' : 'calme'} title="Alfred" /></div>
-          <p className="j-label">{prioFaite ? 'Bravo, et maintenant' : priorite ? 'Ta priorité du jour' : 'Aujourd’hui'}</p>
-          <h2>{priorite || 'Rien d’urgent. Avance ce qui compte pour toi.'}</h2>
-          {prioFaite && <p className="j-done">✓ {al.priorite}</p>}
-          {al.brief && !prioFaite && <p className="j-brief">{al.brief}</p>}
-          {priorite && <div className="j-focus-act">
+        <form className="j-alfred j-vide" onSubmit={e => { e.preventDefault(); give() }}>
+          <Alfred size={40} title="Alfred, ton majordome" />
+          <label className="j-sr" htmlFor="j-give">Vide ta tête</label>
+          <input id="j-give" placeholder="Vide ta tête : une idée, une tâche, un truc perso, un rendez-vous…" value={note} onChange={e => setNote(e.target.value)} />
+          <button disabled={!canSave || !note.trim()}>Donner à Alfred</button>
+          {inbox.length > 0 && <small>{inbox.length} en cours de classement par Alfred</small>}
+        </form>
+
+        {priorite && <section className={'j-dabord' + (prioFaite ? ' fait' : '')}>
+          <p className="j-label">{prioFaite ? 'Bravo. Et maintenant, d’abord' : 'D’abord'}</p>
+          <h2>{priorite}</h2>
+          <div className="j-focus-act">
             <button className="j-btn-on" disabled={!canSave} onClick={prioDone}>C’est fait</button>
             {prioItem?.facturer && <button className="j-btn-ghost" onClick={() => onGo('clients', prioItem.clientId, prioItem.facturer)}>Facturer maintenant</button>}
             {prioItem && !prioItem.facturer && (prioItem.go || prioItem.lien) && <button className="j-btn-ghost" onClick={() => prioItem.lien ? window.open(prioItem.lien, '_blank', 'noopener') : onGo(prioItem.go, prioItem.clientId)}>Y aller</button>}
-          </div>}
-        </section>
+          </div>
+        </section>}
 
-        <form className="j-alfred" onSubmit={e => { e.preventDefault(); give() }}>
-          <Alfred size={40} title="Alfred, ton majordome" />
-          <label className="j-sr" htmlFor="j-give">Dis-le à Alfred</label>
-          <input id="j-give" placeholder="Dis-le à Alfred : une idée, une tâche, un rendez-vous…" value={note} onChange={e => setNote(e.target.value)} />
-          <button disabled={!canSave || !note.trim()}>Confier</button>
-          {inbox.length > 0 && <small>{inbox.length} en attente de classement</small>}
-        </form>
+        <div className="j-section-head"><h2>Tes sessions de travail</h2>{al.majLe && <small>Préparées par Alfred {ago(al.majLe)}</small>}</div>
+        <Sessions sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
 
-        <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} />
-
-        <div className="j-section-head"><h2>Tes domaines</h2>{al.majLe && <small>Alfred est passé {ago(al.majLe)}</small>}</div>
-        <Cartes m={m} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} msgs={msgs} projets={projets} today={today} />
-
-        {al.rapport && <details className="j-rapport">
-          <summary><Alfred size={44} /><span><strong>Le rapport d’Alfred</strong><small>ce que l’équipe a fait et ce qu’elle attend de toi</small></span></summary>
-          <ul>{al.rapport.split('\n').filter(l => l.trim()).map((l, k) => { const [t, ...r] = l.split(' : '); return <li key={k}>{r.length ? <><b>{t.replace(/^[-•]\s*/, '')}</b> {r.join(' : ')}</> : l}</li> })}</ul>
-        </details>}
+        <details className="j-tout">
+          <summary>Voir tout : domaines, rapport d’Alfred, choses sans date</summary>
+          <Cartes m={m} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} msgs={msgs} projets={projets} today={today} />
+          {al.brief && <p className="j-brief-plat">{al.brief}</p>}
+          {al.rapport && <ul className="j-rapport-plat">{al.rapport.split('\n').filter(l => l.trim()).map((l, k) => { const [t, ...r] = l.split(' : '); return <li key={k}>{r.length ? <><b>{t.replace(/^[-•]\s*/, '')}</b> {r.join(' : ')}</> : l}</li> })}</ul>}
+        </details>
       </div>
 
       <aside className="j-side">
@@ -332,8 +432,8 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
             })}</ol>}
         </section>
 
-        <section className="j-panel">
-          <header><h2>Cette semaine</h2></header>
+        <details className="j-panel j-semaine">
+          <summary><h2>Cette semaine</h2><small>{weekItems.length}</small></summary>
           {weekItems.length === 0 ? <p className="acc-empty">Rien de daté cette semaine.</p> :
             <ul className="j-week">{upcomingDays.map(d => <li key={d}>
               <span className="j-day">{(t => t[0].toUpperCase() + t.slice(1))(dayLabel(d, today))}</span>
@@ -345,7 +445,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
             <summary>{later.length + m.plus_tard.length} autre{later.length + m.plus_tard.length > 1 ? 's' : ''} chose{later.length + m.plus_tard.length > 1 ? 's' : ''} sans date</summary>
             <ul className="mj-list">{[...later, ...m.plus_tard].map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} />)}</ul>
           </details>}
-        </section>
+        </details>
       </aside>
     </div>
   </div>
@@ -374,21 +474,21 @@ function Apercu({ p }) {
   if (p.type === 'etapes') return <ol className="av-list">{(x.plan || []).map((e, i) => <li key={i}><strong>{e.periode ? e.periode + ' · ' : ''}{e.titre}</strong>{e.client ? ' · client : ' + e.client : ''}</li>)}</ol>
   return null
 }
-function AValider({ crm, saveCrm, canSave }) {
+function AValider({ crm, saveCrm, canSave, ids }) {
   const [edit, setEdit] = useState({})
-  const liste = (crm.propositions || []).filter(p => p.statut === 'a_valider')
+  const liste = (crm.propositions || []).filter(p => p.statut === 'a_valider' && (!ids || ids.includes(p.id)))
   if (!liste.length) return null
   const nomAgent = id => AGENTS.find(a => a.id === id)?.nom || 'Un agent'
   const valider = p => saveCrm(d => appliquerProposition(d, p.id, edit[p.id] != null ? { texte: edit[p.id] } : {}), 'Validé et publié dans l’espace du client.')
   const refuser = p => saveCrm(d => refuserProposition(d, p.id), 'Écarté.')
   return <section className="av" aria-label="À valider">
-    <div className="j-section-head"><h2>À valider <span className="av-n">{liste.length}</span></h2><small>Tes agents ont tout préparé : un clic et c’est publié.</small></div>
+    <h3>À valider <span className="av-n">{liste.length}</span></h3>
     <ul>{liste.map(p => {
       const projet = crm.projets.find(x => x.id === p.projetId)
       const client = crm.clients.find(x => x.id === p.clientId)
       const q = p.type === 'reponse_question' && projet?.questions.find(x => x.id === p.payload.questionId)
       return <li key={p.id} className="av-item">
-        <p className="av-meta">{nomAgent(p.agent)} · {TYPE_LABEL[p.type]} · {client?.nom}{projet ? ' · ' + projet.nom : ''}</p>
+        <p className="av-meta">{TYPE_LABEL[p.type]} · préparé par {nomAgent(p.agent)}</p>
         <strong className="av-titre">{p.titre}</strong>
         {q && <blockquote className="av-q">« {q.texte} »</blockquote>}
         {TEXTE.includes(p.type) ? <textarea aria-label={'Texte : ' + p.titre} rows={Math.min(10, Math.max(3, String(edit[p.id] ?? p.payload.texte ?? '').split('\n').length + 1))}
