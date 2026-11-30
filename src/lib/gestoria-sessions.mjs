@@ -51,7 +51,8 @@ export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
   for (const e of todayEvents) { const c = trouve(e.title); if (c) get('c:' + c.id).rdv.push(e) }
   return Object.values(S).map((s, n) => {
     const c = s.k.startsWith('c:') ? clients.find(x => x.id === s.k.slice(2)) : null
-    const sujet = c ? { nom: c.nom, lettre: c.nom[0].toUpperCase(), couleur: COULEURS_CLIENTS[clients.indexOf(c) % COULEURS_CLIENTS.length], go: 'clients', page: 'Ouvrir la fiche de ' + c.nom } : SUJETS[s.k]
+    const prenom = c && String(c.contact || '').split(/[ ,]/)[0]
+    const sujet = c ? { nom: prenom && !plat(c.nom).includes(plat(prenom)) ? prenom + ' · ' + c.nom : c.nom, lettre: c.nom[0].toUpperCase(), couleur: COULEURS_CLIENTS[clients.indexOf(c) % COULEURS_CLIENTS.length], go: 'clients', page: 'Ouvrir la fiche de ' + c.nom } : SUJETS[s.k]
     const minutes = s.valider.length * 3 + s.maintenant.length * 15 + s.messages.length * 3
     const morceaux = [s.valider.length && s.valider.length + ' à valider', s.maintenant.length && s.maintenant.length + ' à faire', s.messages.length && s.messages.length + ' message' + (s.messages.length > 1 ? 's' : ''), s.rdv.length && 'RDV ' + s.rdv[0].start.slice(11, 16)].filter(Boolean)
     const premier = s.valider[0]?.titre || s.maintenant[0]?.titre || (s.messages[0] && s.messages[0].de + ' · ' + s.messages[0].sujet) || s.ensuite[0]?.titre || ''

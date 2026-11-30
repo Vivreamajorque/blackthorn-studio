@@ -37,3 +37,10 @@ test('durée lisible', () => {
   assert.equal(duree(75), '~1 h 15')
   assert.equal(duree(120), '~2 h')
 })
+
+test('le prénom du contact précède le nom de l’entreprise', () => {
+  const c2 = { clients: [{ id: 'v', nom: 'L’instant Présent', contact: 'Vanessa Faveur' }, { id: 'n', nom: 'Nisha', contact: 'Nisha, sage-femme' }], projets: [], propositions: [] }
+  const m = { faire: [{ id: 'a', titre: 'x', clientId: 'v' }, { id: 'b', titre: 'y', clientId: 'n' }], planifier: [], deleguer: [], plus_tard: [] }
+  const s = sessionsDuJour({ m, crm: c2, msgs: [], todayEvents: [], today: '2026-11-30' })
+  assert.deepEqual(s.map(x => x.nom).sort(), ['Nisha', 'Vanessa · L’instant Présent'])
+})
