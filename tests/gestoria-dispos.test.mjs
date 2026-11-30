@@ -23,3 +23,10 @@ test('créneaux : 7 jours sur 7 de 9 h à 21 h, 24 h à l’avance, rien sur un 
   assert.ok(s.some(x => x.startsWith('2026-12-03')), 'un événement journée ordinaire ne bloque pas')
   assert.ok(s.some(x => x.startsWith('2026-12-05')) && s.some(x => x.startsWith('2026-12-06')), 'week-end inclus')
 })
+
+test('un bloc « Clients » de l’agenda reste réservable, un bloc « Perso » non', () => {
+  const busy = [{ start: '2026-12-01T09:00', end: '2026-12-01T12:00', title: 'Clients' }, { start: '2026-12-01T16:00', end: '2026-12-01T19:00', title: 'Perso' }]
+  const s = creneauxLibres({ busy, maintenant: '2026-11-29T08:00', duree: 60, jours: 2 }).filter(x => x.startsWith('2026-12-01'))
+  assert.ok(s.includes('2026-12-01T09:00') && s.includes('2026-12-01T11:00'))
+  assert.ok(!s.some(x => x >= '2026-12-01T15:30' && x < '2026-12-01T19:15'))
+})

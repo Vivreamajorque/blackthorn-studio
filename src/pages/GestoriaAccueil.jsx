@@ -3,7 +3,7 @@ import { money, baseCents, clientPotential, uid, useLivementor } from '../lib/ge
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { QUADRANTS, AGENTS, matrice, dateCourte } from '../lib/gestoria-matrice.mjs'
 import { appliquerProposition, refuserProposition, TYPE_LABEL } from '../lib/gestoria-propositions.mjs'
-import { sessionsDuJour, duree } from '../lib/gestoria-sessions.mjs'
+import { sessionsDuJour, duree, blocsDeLAgenda } from '../lib/gestoria-sessions.mjs'
 import '@fontsource-variable/bricolage-grotesque'
 import './gestoria-accueil.css'
 import './gestoria-journee.css'
@@ -201,22 +201,24 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
   const [edit, setEdit] = useState(false)
   const blocs = crm.organisation?.blocs || []
   const jour = new Date(today + 'T12:00:00Z').getUTCDay()
-  const duJour = blocs.filter(b => b.jours.includes(jour)).sort((a, b) => a.debut.localeCompare(b.debut))
+  // Les blocs posés dans Google Agenda passent en premier ; sinon, la semaine type.
+  const google = blocsDeLAgenda(todayEvents)
+  const duJour = (google.length ? google : blocs.filter(b => b.jours.includes(jour))).sort((a, b) => a.debut.localeCompare(b.debut))
   const piliersDuJour = new Set(duJour.map(b => b.pilier))
   const sansBloc = sessions.filter(x => !piliersDuJour.has(pilierDe(x)))
-  const rdv = todayEvents.filter(e => !e.allDay)
+  const rdv = todayEvents.filter(e => !e.allDay && !google.some(g => g.id === 'g-' + e.id))
   return <>
     <div className="j-section-head"><h2>Ma journée</h2>
-      <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Modifier mes blocs' : 'Définir mes blocs'}</button></small></div>
-    {blocs.length === 0 ? <div className="bl-vide">
-      <p>Fixe tes blocs de travail une fois (par exemple « Clients de 9 h à 11 h 30 »). Ensuite, chaque jour, Alfred met dedans ce qui t’attend.</p>
+      <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Ma semaine type' : 'Définir une semaine type'}</button></small></div>
+    {blocs.length === 0 && !google.length ? <div className="bl-vide">
+      <p>Pose tes blocs dans Google Agenda : un événement qui s’appelle « Clients », « Compta », « Développer », « Communication » ou « Perso ». Ou fixe ici une semaine type. Chaque jour, Alfred met dedans ce qui t’attend.</p>
       <button className="j-btn-on" disabled={!canSave} onClick={() => setEdit(true)}>Définir mes blocs</button>
     </div> : duJour.length === 0 ? <p className="se-vide">Pas de bloc de travail aujourd’hui. Profite.</p> :
       <ol className="bl-list">{duJour.map(b => {
         const dedans = sessions.filter(x => pilierDe(x) === b.pilier)
         const pendant = rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut)
         return <li key={b.id} className={'bl bl-' + b.pilier}>
-          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}</strong></div>
+          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}</strong>{b.google && <small className="bl-g">depuis ton agenda</small>}</div>
           {pendant.map(e => <p key={e.id} className="bl-rdv">{e.start.slice(11, 16)} · {e.title}</p>)}
           {dedans.length ? <Sessions sessions={dedans} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
             : <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
@@ -237,7 +239,7 @@ function BlocsEditor({ blocs, canSave, onClose, onSave }) {
   useEffect(() => { const k = e => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   return <div className="cx-veil" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
     <section className="cx-panel bl-edit" role="dialog" aria-modal="true" aria-label="Mes blocs de travail">
-      <header><h2>Mes blocs de travail<small>Tu décides quand tu travailles sur quoi. Alfred remplit chaque bloc.</small></h2>
+      <header><h2>Ma semaine type<small>Utilisée les jours où ton agenda Google n’a pas de bloc. Un événement « Clients », « Compta », « Développer », « Communication » ou « Perso » dans Google Agenda passe toujours en premier.</small></h2>
         <button className="cx-close" onClick={onClose} aria-label="Fermer">×</button></header>
       {liste.length === 0 && <p>Pars de zéro, ou d’une proposition calée sur ton rythme (9 h – 13 h 30 puis 16 h – 19 h), que tu ajustes ensuite.
         <button className="mgc-link" onClick={() => setListe(PROPOSITION.map(b => ({ ...b, id: uid('blc') })))}> Partir de la proposition</button></p>}

@@ -5,6 +5,8 @@ const { qgEvents, fetchSource, dayAdd, localStamp } = require('./agenda.cjs')
 const PLAGES = [['09:00', '21:00']]
 const JOURS = [0, 1, 2, 3, 4, 5, 6] // du lundi au dimanche
 const PAS = 30, MARGE = 15, JOURS_MAX = 14
+// Un bloc « Clients » posé dans l'agenda est justement fait pour les visios : il ne bloque pas la réservation.
+const BLOC_CLIENTS = /^(?:bloc\s*[:·-]?\s*)?clients?\b/i
 const BLOQUE_JOURNEE = /vacance|cong[ée]|off\b|absen|f[ée]ri[ée]|repos/i
 
 const minutes = hm => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
@@ -20,7 +22,7 @@ function creneauxLibres({ busy, maintenant, duree = 60, jours = JOURS_MAX }) {
     const d = dayAdd(today, k)
     if (!JOURS.includes(weekday(d))) continue
     if (busy.some(e => e.allDay && e.start.slice(0, 10) <= d && (e.end || e.start).slice(0, 10) >= d && BLOQUE_JOURNEE.test(e.title || ''))) continue
-    const occupes = busy.filter(e => !e.allDay && e.start.slice(0, 10) === d).map(e => {
+    const occupes = busy.filter(e => !e.allDay && e.start.slice(0, 10) === d && !BLOC_CLIENTS.test(String(e.title || '').trim())).map(e => {
       const s = minutes(e.start.slice(11, 16))
       const f = e.end && e.end.slice(0, 10) === d ? minutes(e.end.slice(11, 16)) : e.end && e.end.slice(0, 10) > d ? 24 * 60 : s + 60
       return [s - MARGE, f + MARGE]

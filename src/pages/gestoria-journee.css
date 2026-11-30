@@ -294,3 +294,4 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .bl-jours button.on { background: #103c42; color: #fff; border-color: #103c42; }
 .bl-del { margin-left: auto; border: 0; background: none; font-size: 1.3rem; cursor: pointer; color: var(--gris); }
 .bl-foot { margin-top: 16px; display: flex; justify-content: flex-end; }
+.bl-g { color: var(--gris); font-size: .78rem; font-weight: 400; }

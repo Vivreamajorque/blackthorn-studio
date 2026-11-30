@@ -60,3 +60,18 @@ export function sessionsDuJour({ m, crm, msgs, todayEvents, today }) {
   }).filter(s => s.minutes > 0 || s.rdv.length).sort((a, b) => rang(a) - rang(b) || b.poids - a.poids)
 }
 
+
+// Blocs posés dans Google Agenda : un événement dont le titre commence par le pilier
+// (« Clients », « Bloc Compta », « Développer · relances »…). « Bloqué … » reste un simple créneau occupé.
+const BLOC_RE = /^(?:bloc\s*[:·-]?\s*)?(clients?|compta|d[ée]velopp?er|communication|com|perso)\b/i
+const PILIER_DE_MOT = { client: 'clients', clients: 'clients', compta: 'compta', developper: 'developper', developer: 'developper', communication: 'communication', com: 'communication', perso: 'perso' }
+export function pilierDuTitre(titre) {
+  const m = BLOC_RE.exec(String(titre || '').trim())
+  return m ? PILIER_DE_MOT[plat(m[1])] || null : null
+}
+export function blocsDeLAgenda(events) {
+  return events.filter(e => !e.allDay && e.start.length > 10 && pilierDuTitre(e.title)).map(e => ({
+    id: 'g-' + e.id, debut: e.start.slice(11, 16), fin: (e.end && e.end.slice(0, 10) === e.start.slice(0, 10) ? e.end.slice(11, 16) : '23:59'),
+    pilier: pilierDuTitre(e.title), titre: e.title, google: true,
+  }))
+}

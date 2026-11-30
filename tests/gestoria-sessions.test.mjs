@@ -44,3 +44,15 @@ test('le prénom du contact précède le nom de l’entreprise', () => {
   const s = sessionsDuJour({ m, crm: c2, msgs: [], todayEvents: [], today: '2026-11-30' })
   assert.deepEqual(s.map(x => x.nom).sort(), ['Nisha', 'Vanessa · L’instant Présent'])
 })
+
+import { pilierDuTitre, blocsDeLAgenda } from '../src/lib/gestoria-sessions.mjs'
+test('blocs posés dans Google Agenda', () => {
+  assert.equal(pilierDuTitre('Clients'), 'clients')
+  assert.equal(pilierDuTitre('Bloc Compta'), 'compta')
+  assert.equal(pilierDuTitre('Développer · relances'), 'developper')
+  assert.equal(pilierDuTitre('communication'), 'communication')
+  assert.equal(pilierDuTitre('Bloqué Perso'), null, '« Bloqué » reste un créneau occupé')
+  assert.equal(pilierDuTitre('Diego · Rendez-vous'), null)
+  const b = blocsDeLAgenda([{ id: 'e1', title: 'Clients', start: '2026-12-01T09:00', end: '2026-12-01T11:30' }, { id: 'e2', title: 'Perso', start: '2026-12-01', allDay: true }])
+  assert.deepEqual(b.map(x => [x.pilier, x.debut, x.fin]), [['clients', '09:00', '11:30']])
+})
