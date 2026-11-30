@@ -216,7 +216,7 @@ function ProchaineVisio({ project, visio, libres, first, busy, send, token }) {
     <h2>Prochaine visio</h2>
     {visio ? <>
       <p className="esp-big">{cap(formatRdv(visio.date))}</p>
-      {visio.lien ? <a className="esp-primary" href={visio.lien} target="_blank" rel="noopener noreferrer">Rejoindre la visio</a> : <p className="esp-muted">Le lien de la visio arrive ici avant le rendez-vous.</p>}
+      {visio.lien ? <a className="esp-primary" href={visio.lien} target="_blank" rel="noopener noreferrer">Rejoindre la visio</a> : <p className="esp-muted">En appel vidéo WhatsApp : {first} t’appelle à l’heure prévue.</p>}
     </> : libres.length > 0 ? <>
       <p className="esp-muted">Choisis le créneau qui t’arrange.</p>
       <div className="esp-chips">{libres.map(c => <button key={c.id} disabled={busy} onClick={() => send({ op: 'creneau', creneauId: c.id }, 'Visio réservée.')}>{shortRdv(c.date)}</button>)}</div>
