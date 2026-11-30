@@ -1,9 +1,9 @@
 // Créneaux de visio proposés aux clientes : uniquement là où l'agenda d'Amely est libre,
-// dans ses heures de travail (9 h 30 – 13 h et 16 h – 19 h, du lundi au vendredi, heure de Majorque).
+// 7 jours sur 7, entre 9 h et 21 h (heure de Majorque) : c'est son agenda Google qui décide de ce qui est libre.
 const { qgEvents, fetchSource, dayAdd, localStamp } = require('./agenda.cjs')
 
-const PLAGES = [['09:30', '13:00'], ['16:00', '19:00']]
-const JOURS = [1, 2, 3, 4, 5] // lundi → vendredi
+const PLAGES = [['09:00', '21:00']]
+const JOURS = [0, 1, 2, 3, 4, 5, 6] // du lundi au dimanche
 const PAS = 30, MARGE = 15, JOURS_MAX = 14
 const BLOQUE_JOURNEE = /vacance|cong[ée]|off\b|absen|f[ée]ri[ée]|repos/i
 

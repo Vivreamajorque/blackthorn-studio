@@ -498,7 +498,7 @@ function SharedSpaceForm({ project, onSave, onClose, saving }) {
         <option value="standard">Projet (outil, mission…)</option><option value="accompagnement">Accompagnement (conseil, stratégie)</option><option value="formation">Formation (ajoute le brief et « Mes leçons »)</option></select></label>
 
       <h4>Visios réservées par la cliente</h4>
-      <p className="mgc-muted">Elle choisit un créneau libre de ton agenda (lun–ven, 9 h 30–13 h et 16 h–19 h, au moins 24 h à l’avance). Le rendez-vous s’ajoute à ton agenda du QG et tu es prévenue.</p>
+      <p className="mgc-muted">Elle choisit un créneau libre de ton agenda Google, du lundi au dimanche entre 9 h et 21 h, au moins 24 h à l’avance. Pour protéger un moment (pause, école), bloque-le dans ton agenda. Le rendez-vous s’ajoute à ton agenda du QG et tu es prévenue.</p>
       <div className="mgc-cols">
         <label>Visios prévues au devis<input type="number" min="0" max="60" value={p.visiosVendues} onChange={e => setP(x => ({ ...x, visiosVendues: e.target.value }))} /></label>
         <label>Durée d’une visio<select value={p.dureeVisio} onChange={e => setP(x => ({ ...x, dureeVisio: Number(e.target.value) }))}>
