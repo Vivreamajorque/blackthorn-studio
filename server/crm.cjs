@@ -241,6 +241,16 @@ function cleanImporte(x) {
     debut, fin: STAMP.test(fin) ? fin : '', journee: debut.length === 10, lieu: str(x.lieu, 200) }
 }
 
+// Mes blocs de travail : c'est Amely qui les fixe (jours, heures, pilier) ; Alfred ne fait que les remplir.
+const PILIERS = ['clients', 'compta', 'developper', 'communication', 'perso']
+function cleanOrganisation(o) {
+  const hm = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : ''
+  return { blocs: (Array.isArray(o?.blocs) ? o.blocs : []).slice(0, 60).map(b => ({
+    id: id(b?.id) || newId('blc'), jours: [...new Set((Array.isArray(b?.jours) ? b.jours : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort(),
+    debut: hm(b?.debut), fin: hm(b?.fin), pilier: oneOf(b?.pilier, PILIERS, 'clients'),
+  })).filter(b => b.jours.length && b.debut && b.fin && b.debut < b.fin) }
+}
+
 function cleanCrm(data) {
   const d = data && typeof data === 'object' ? data : {}
   const clients = (Array.isArray(d.clients) ? d.clients : []).slice(0, 300).map(cleanClient)
@@ -289,7 +299,7 @@ function cleanCrm(data) {
     importesMaj: str(a.importesMaj, 20),
   }
   return {
-    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds),
+    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds),
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
   }
 }

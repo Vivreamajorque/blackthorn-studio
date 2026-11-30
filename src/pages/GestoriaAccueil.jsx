@@ -184,6 +184,78 @@ function AjoutCarte({ carte, canSave, act, today }) {
 }
 
 // ---------- Ma journée : des sessions de travail, une par client ou par sujet ----------
+// ---------- Ma journée : MES blocs (c'est Amely qui les fixe), remplis par Alfred ----------
+const PILIER_NOM = { clients: 'Clients', compta: 'Compta', developper: 'Développer', communication: 'Communication', perso: 'Perso' }
+const JOURS_COURTS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+const JOURS_ORDRE = [1, 2, 3, 4, 5, 6, 0]
+const pilierDe = s => s.k.startsWith('c:') ? 'clients' : s.k === 'divers' ? 'perso' : s.k
+const PROPOSITION = [
+  { jours: [1, 2, 3, 4, 5], debut: '09:00', fin: '11:30', pilier: 'clients' },
+  { jours: [1, 2, 3, 4, 5], debut: '11:30', fin: '12:30', pilier: 'developper' },
+  { jours: [1, 3, 5], debut: '12:30', fin: '13:30', pilier: 'communication' },
+  { jours: [2, 4], debut: '12:30', fin: '13:30', pilier: 'compta' },
+  { jours: [1, 2, 3, 4, 5], debut: '16:00', fin: '18:00', pilier: 'clients' },
+  { jours: [1, 2, 3, 4, 5], debut: '18:00', fin: '19:00', pilier: 'perso' },
+]
+function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEvents, majLe }) {
+  const [edit, setEdit] = useState(false)
+  const blocs = crm.organisation?.blocs || []
+  const jour = new Date(today + 'T12:00:00Z').getUTCDay()
+  const duJour = blocs.filter(b => b.jours.includes(jour)).sort((a, b) => a.debut.localeCompare(b.debut))
+  const piliersDuJour = new Set(duJour.map(b => b.pilier))
+  const sansBloc = sessions.filter(x => !piliersDuJour.has(pilierDe(x)))
+  const rdv = todayEvents.filter(e => !e.allDay)
+  return <>
+    <div className="j-section-head"><h2>Ma journée</h2>
+      <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Modifier mes blocs' : 'Définir mes blocs'}</button></small></div>
+    {blocs.length === 0 ? <div className="bl-vide">
+      <p>Fixe tes blocs de travail une fois (par exemple « Clients de 9 h à 11 h 30 »). Ensuite, chaque jour, Alfred met dedans ce qui t’attend.</p>
+      <button className="j-btn-on" disabled={!canSave} onClick={() => setEdit(true)}>Définir mes blocs</button>
+    </div> : duJour.length === 0 ? <p className="se-vide">Pas de bloc de travail aujourd’hui. Profite.</p> :
+      <ol className="bl-list">{duJour.map(b => {
+        const dedans = sessions.filter(x => pilierDe(x) === b.pilier)
+        const pendant = rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut)
+        return <li key={b.id} className={'bl bl-' + b.pilier}>
+          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}</strong></div>
+          {pendant.map(e => <p key={e.id} className="bl-rdv">{e.start.slice(11, 16)} · {e.title}</p>)}
+          {dedans.length ? <Sessions sessions={dedans} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
+            : <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
+        </li>
+      })}</ol>}
+    {blocs.length > 0 && sansBloc.length > 0 && <details className="bl-sans"><summary>Sans bloc aujourd’hui ({sansBloc.map(x => x.nom).join(', ')})</summary>
+      <Sessions sessions={sansBloc} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} /></details>}
+    {edit && <BlocsEditor blocs={blocs} canSave={canSave} onClose={() => setEdit(false)}
+      onSave={liste => saveCrm(d => ({ ...d, organisation: { ...d.organisation, blocs: liste } }), 'Tes blocs sont enregistrés.').then(ok => ok && setEdit(false))} />}
+  </>
+}
+
+function BlocsEditor({ blocs, canSave, onClose, onSave }) {
+  const [liste, setListe] = useState(() => blocs.length ? blocs : [])
+  const upd = (i, k, v) => setListe(l => l.map((b, j) => j === i ? { ...b, [k]: v } : b))
+  const toggleJour = (i, j) => setListe(l => l.map((b, n) => n !== i ? b : { ...b, jours: b.jours.includes(j) ? b.jours.filter(x => x !== j) : [...b.jours, j] }))
+  const erreurs = liste.map(b => !b.jours.length ? 'Choisis au moins un jour.' : !(b.debut < b.fin) ? 'L’heure de fin doit être après le début.' : '')
+  useEffect(() => { const k = e => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  return <div className="cx-veil" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <section className="cx-panel bl-edit" role="dialog" aria-modal="true" aria-label="Mes blocs de travail">
+      <header><h2>Mes blocs de travail<small>Tu décides quand tu travailles sur quoi. Alfred remplit chaque bloc.</small></h2>
+        <button className="cx-close" onClick={onClose} aria-label="Fermer">×</button></header>
+      {liste.length === 0 && <p>Pars de zéro, ou d’une proposition calée sur ton rythme (9 h – 13 h 30 puis 16 h – 19 h), que tu ajustes ensuite.
+        <button className="mgc-link" onClick={() => setListe(PROPOSITION.map(b => ({ ...b, id: uid('blc') })))}> Partir de la proposition</button></p>}
+      <ul className="bl-rows">{liste.map((b, i) => <li key={b.id}>
+        <div className="bl-jours" role="group" aria-label="Jours">{JOURS_ORDRE.map(j => <button key={j} type="button" aria-pressed={b.jours.includes(j)} className={b.jours.includes(j) ? 'on' : ''} onClick={() => toggleJour(i, j)}>{JOURS_COURTS[j]}</button>)}</div>
+        <label className="j-sr" htmlFor={'bd' + i}>Début</label><input id={'bd' + i} type="time" step="900" value={b.debut} onChange={e => upd(i, 'debut', e.target.value)} />
+        <span aria-hidden="true">→</span>
+        <label className="j-sr" htmlFor={'bf' + i}>Fin</label><input id={'bf' + i} type="time" step="900" value={b.fin} onChange={e => upd(i, 'fin', e.target.value)} />
+        <label className="j-sr" htmlFor={'bp' + i}>Pilier</label><select id={'bp' + i} value={b.pilier} onChange={e => upd(i, 'pilier', e.target.value)}>{Object.entries(PILIER_NOM).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <button type="button" className="bl-del" onClick={() => setListe(l => l.filter((_, j) => j !== i))} aria-label="Retirer ce bloc">×</button>
+        {erreurs[i] && <small className="j-piece-err">{erreurs[i]}</small>}
+      </li>)}</ul>
+      <button type="button" className="mgc-link" onClick={() => setListe(l => [...l, { id: uid('blc'), jours: [1, 2, 3, 4, 5], debut: '09:00', fin: '10:00', pilier: 'clients' }])}>+ Ajouter un bloc</button>
+      <div className="bl-foot"><button className="j-btn-on" disabled={!canSave || erreurs.some(Boolean)} onClick={() => onSave(liste)}>Enregistrer mes blocs</button></div>
+    </section>
+  </div>
+}
+
 function Sessions({ sessions, crm, saveCrm, canSave, act, onGo }) {
   const [open, setOpen] = useState(null)
   const s = sessions.find(x => x.k === open)
@@ -388,8 +460,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
           </div>
         </section>}
 
-        <div className="j-section-head"><h2>Tes sessions de travail</h2>{al.majLe && <small>Préparées par Alfred {ago(al.majLe)}</small>}</div>
-        <Sessions sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
+        <MaJournee sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} today={today} todayEvents={todayEvents} majLe={al.majLe} />
 
         <details className="j-tout">
           <summary>Voir tout : domaines, rapport d’Alfred, choses sans date</summary>
