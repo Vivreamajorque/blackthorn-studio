@@ -533,7 +533,8 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
                 {showNow && <li className="j-now" aria-label="Maintenant"><span>{nowHM}</span></li>}
                 <li className={'t-' + e.type + (passe ? ' passe' : '')}>
                   <span className="j-h">{e.allDay ? 'Journée' : e.start.slice(11, 16)}</span>
-                  <span className="j-ev"><strong>{e.title}</strong>{e.lieu && !/^https?:/.test(e.lieu) && <small>{e.lieu}</small>}</span>
+                  <span className="j-ev"><strong>{e.title}</strong>{e.lieu && !/^https?:/.test(e.lieu) && <small>{e.lieu}</small>}
+                    {e.apprenantId && <button type="button" className="j-prepa" onClick={() => onGo('livementor', e.apprenantId)}>Fiche prépa</button>}</span>
                 </li></React.Fragment>
             })}</ol>}
         </section>

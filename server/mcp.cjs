@@ -257,6 +257,14 @@ const TOOLS = [
     projet_id: text, cahier: text, note: text, repo: text, url_test: text, demande_traitee: { type: 'boolean' },
     etapes: { type: 'array', maxItems: 40, items: object({ id: text, titre: text, detail: text, etat: { type: 'string', enum: ['a_faire', 'en_cours', 'a_tester', 'a_corriger'] }, lien_test: text, fait: text, a_verifier: text }) },
   }, ['projet_id']), false),
+  tool('livementor_lire', 'LiveMentor : lire le suivi des apprenants (La Méthode Mentor). Sans argument : la liste (statut, format, prochain RDV, oral, tâches ouvertes). Avec apprenant : sa fiche complète (diagnostic, objectif, coaching, journal de suivi, tâches, préparation du prochain RDV). Lecture seule.', object({ apprenant: text })),
+  tool('livementor_preparer_rdv', 'LiveMentor : déposer la fiche de préparation du prochain rendez-vous d’un apprenant (visible dans Le QG, page LiveMentor). Remplace la préparation précédente. Ne touche à rien d’autre dans sa fiche. Texte simple, en français, court.', object({
+    apprenant: text, rdv: { type: 'string', description: 'Date et heure du rendez-vous, AAAA-MM-JJTHH:MM (heure de Majorque)' },
+    ou_il_en_est: text, depuis_la_derniere_fois: { type: 'string', description: 'Ce qu’il devait faire et ce qu’il a fait' },
+    messages: { type: 'string', description: 'Ses derniers messages sur la plateforme, résumés en 2 lignes' },
+    objectif_du_rdv: text, questions: { type: 'array', items: text, maxItems: 5 }, a_proposer: { type: 'array', items: text, maxItems: 5, description: 'Cours, module ou outil à lui proposer' },
+  }, ['apprenant', 'rdv', 'objectif_du_rdv']), false),
+  tool('livementor_noter', 'LiveMentor : ajouter une note au journal de suivi d’un apprenant (ex. synthèse d’une visio). N’efface rien.', object({ apprenant: text, texte: text, date: { type: 'string', description: 'AAAA-MM-JJ' }, source: { type: 'string', enum: ['visio', 'message', 'agent'] } }, ['apprenant', 'texte']), false),
   tool('agenda_importer', 'Recopier dans l’agenda du QG les événements d’un agenda qui n’a pas d’adresse iCal (ex. agenda Decathlon lu avec Google Agenda). Remplace tous les événements déjà importés de cette source entre du et au. Lecture seule ailleurs : ne touche ni aux clients ni à la compta.', object({
     source: text, du: text, au: text,
     evenements: { type: 'array', maxItems: 300, items: object({ id: text, titre: text, debut: { type: 'string', description: 'AAAA-MM-JJ (journée entière) ou AAAA-MM-JJTHH:MM, heure de Majorque' }, fin: text, lieu: text }, ['titre', 'debut']) },
@@ -417,6 +425,43 @@ async function callTool(name, args, blob) {
       agenda_7_jours: await agendaComplet(crm, data.entries, lm, d, to),
       note: 'Les éléments auto:… viennent des factures, échéances, clients et messages. agenda_7_jours contient TOUS ses rendez-vous (Google Agenda, LiveMentor avec le nom de l’apprenant, rendez-vous du QG) : ne dis jamais qu’elle n’a aucun rendez-vous sans l’avoir regardé. Ne remets pas en priorité du jour un élément de repousse_a_demain_par_amely avant sa date.',
     }
+  }
+  if (name === 'livementor_lire' || name === 'livementor_preparer_rdv' || name === 'livementor_noter') {
+    const lmMod = require('./livementor.cjs')
+    const { data: lm } = await lmMod.readLivementor(blob)
+    const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    const trouver = q => {
+      const n = norm(q)
+      const hits = lm.apprenants.filter(a => a.id === q || norm(a.nom) === n)
+      const list = hits.length ? hits : lm.apprenants.filter(a => !a.archive && norm(a.nom).includes(n))
+      if (list.length !== 1) throw fail(list.length ? 'Plusieurs apprenants correspondent : ' + list.map(a => a.nom).join(', ') : 'Apprenant introuvable : ' + q)
+      return list[0]
+    }
+    const ouvertes = a => (a.taches || []).filter(t => !t.fait)
+    if (name === 'livementor_lire') {
+      if (!args.apprenant) return { apprenants: lm.apprenants.filter(a => !a.archive).map(a => ({ id: a.id, nom: a.nom, statut: a.statut || '', format: a.format || '', email: a.email || '',
+        prochain_rdv: a.prochain || '', oral: a.certification || '', taches_ouvertes: ouvertes(a).length, prepa_prete_pour: a.prepaRdv?.rdv || '' })) }
+      const a = trouver(args.apprenant)
+      const { profil, ...reste } = a
+      return { ...reste, journal: (a.journal || []).slice(-15), taches: ouvertes(a), profil_resume: profil ? 'présent' : '' }
+    }
+    if (name === 'livementor_preparer_rdv') {
+      if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(args.rdv || ''))) throw fail('Date du rendez-vous invalide (AAAA-MM-JJTHH:MM).')
+      const cible = trouver(args.apprenant)
+      const court = (v, n) => String(v || '').trim().slice(0, n)
+      const prepa = { rdv: args.rdv, ouEnEst: court(args.ou_il_en_est, 1200), depuis: court(args.depuis_la_derniere_fois, 1200), messages: court(args.messages, 600),
+        objectif: court(args.objectif_du_rdv, 400), questions: (args.questions || []).map(q => court(q, 300)).filter(Boolean).slice(0, 5),
+        aProposer: (args.a_proposer || []).map(q => court(q, 300)).filter(Boolean).slice(0, 5), prepareLe: nowParis() }
+      await lmMod.updateLivementor(blob, data => ({ ...data, apprenants: data.apprenants.map(a => a.id === cible.id ? { ...a, prepaRdv: prepa } : a) }))
+      return { fiche_deposee: true, apprenant: cible.nom, rdv: args.rdv }
+    }
+    const cible = trouver(args.apprenant)
+    const texte = String(args.texte || '').trim().slice(0, 4000)
+    if (!texte) throw fail('Note vide.')
+    if (args.date && !dateOk(args.date)) throw fail('Date invalide (AAAA-MM-JJ).')
+    const source = { visio: 'transcription', message: 'message', agent: 'agent' }[args.source] || 'agent'
+    await lmMod.updateLivementor(blob, data => ({ ...data, apprenants: data.apprenants.map(a => a.id === cible.id ? { ...a, journal: [...(a.journal || []), { date: args.date || today(), texte, source }] } : a) }))
+    return { note_ajoutee: true, apprenant: cible.nom }
   }
   if (name === 'alfred_noter') {
     const d = today()

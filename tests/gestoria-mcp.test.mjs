@@ -212,3 +212,17 @@ test('fiche client : récap avant/après, rien sans jeton ni oui, montants intac
     lignes: [{ description: 'Mentorat', quantite: 1, prixCents: 68572 }], regime: 'eu', irpf: 0 })
   for (const t of ['LEARNINGSHELTER', '10 rue de Penthièvre', '75008 Paris', 'RCS Paris 752 946 863', 'FR49752946863', 'LL-2026-003', '685,72']) assert.ok(html.includes(t), t)
 })
+
+test('LiveMentor : lire, déposer la prépa du RDV et noter, sans toucher au reste de la fiche', async () => {
+  const LM = 'mi-gestoria/livementor/v1/apprenants.json'
+  const blob = fakeBlob({ [CRM_PATH]: seedCrm(), [LM]: { apprenants: [{ id: 'ap1', nom: 'Diego Verastegui', statut: 'formation', objectif: 'Lancer sa page', journal: [], taches: [{ id: 't1', texte: 'Livrable 2', fait: false }] }] } })
+  const liste = await mcp.callTool('livementor_lire', {}, blob)
+  assert.equal(liste.apprenants[0].taches_ouvertes, 1)
+  await assert.rejects(mcp.callTool('livementor_preparer_rdv', { apprenant: 'diego', rdv: 'demain', objectif_du_rdv: 'x' }, blob), /invalide/)
+  await mcp.callTool('livementor_preparer_rdv', { apprenant: 'diego', rdv: '2099-12-02T12:00', objectif_du_rdv: 'Valider le livrable 2', questions: ['Où bloques-tu ?'] }, blob)
+  await mcp.callTool('livementor_noter', { apprenant: 'Diego Verastegui', texte: 'Visio : livrable 2 validé', source: 'visio' }, blob)
+  const a = (await mcp.callTool('livementor_lire', { apprenant: 'diego' }, blob))
+  assert.equal(a.prepaRdv.objectif, 'Valider le livrable 2')
+  assert.equal(a.objectif, 'Lancer sa page', 'le reste de la fiche ne bouge pas')
+  assert.equal(a.journal.at(-1).source, 'transcription')
+})

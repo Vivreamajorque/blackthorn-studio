@@ -199,6 +199,7 @@ export default function MiGestoria() {
   const { data, personalStart, loadState, saving, feedback: saveFeedback, save, reload } = useGestoriaWorkspace()
   const crmState = useCrm()
   const [clientToOpen, setClientToOpen] = useState(null)
+  const [apprenantToOpen, setApprenantToOpen] = useState(null)
   const [invoiceToOpen, setInvoiceToOpen] = useState(null)
   const canSave = loadState === 'ready' && !saving
   const [formFilter, setFormFilter] = useState('all')
@@ -395,12 +396,12 @@ export default function MiGestoria() {
     {tab === 'agenda' && crmState.loadState === 'ready' &&
       <GestoriaAgenda crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={next => { if (next === 'finance') openDossier('independent', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}
-    {tab === 'livementor' && crmState.loadState === 'ready' && <GestoriaLivementor crm={crmState.crm} />}
+    {tab === 'livementor' && crmState.loadState === 'ready' && <GestoriaLivementor crm={crmState.crm} openId={apprenantToOpen} />}
     {['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes'].includes(tab) && <GestoriaInstagram section={tab} />}
     {tab === 'equipe' && crmState.loadState === 'ready' && <GestoriaEquipe crm={crmState.crm} entries={data.entries} saveCrm={crmState.save} canSave={!crmState.saving} />}
     {tab === 'accueil' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaAccueil entries={data.entries} crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
-        onGo={(next, clientId, facturer) => { if (next === 'tasks') openDossier('independent', 'tasks', 'declarations', true); else if (next === 'finance') openDossier('independent', 'finance'); else if (next === 'livementor') setTab('livementor'); else { setClientToOpen(next === 'clients' && clientId ? clientId : null); setInvoiceToOpen(next === 'clients' && clientId && facturer ? facturer : null); setTab(next) } window.scrollTo(0, 0) }} />}
+        onGo={(next, clientId, facturer) => { if (next === 'tasks') openDossier('independent', 'tasks', 'declarations', true); else if (next === 'finance') openDossier('independent', 'finance'); else if (next === 'livementor') { setApprenantToOpen(clientId || null); setTab('livementor') } else { setClientToOpen(next === 'clients' && clientId ? clientId : null); setInvoiceToOpen(next === 'clients' && clientId && facturer ? facturer : null); setTab(next) } window.scrollTo(0, 0) }} />}
     {tab === 'pilotage' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaPilotage entries={data.entries} crm={crmState.crm} year={year} saveCrm={crmState.save} canSave={!crmState.saving}
         studio={studio} onGo={next => { if (next === 'tasks') openDossier('independent', 'tasks', 'declarations', true); else if (next === 'blackthorn') openDossier('blackthorn', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}

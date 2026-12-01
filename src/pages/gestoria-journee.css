@@ -295,3 +295,6 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .bl-del { margin-left: auto; border: 0; background: none; font-size: 1.3rem; cursor: pointer; color: var(--gris); }
 .bl-foot { margin-top: 16px; display: flex; justify-content: flex-end; }
 .bl-g { color: var(--gris); font-size: .78rem; font-weight: 400; }
+
+.j .j-prepa { display: inline-block; margin-top: 4px; font: inherit; font-size: .75rem; padding: 2px 9px; border-radius: 999px; border: 1px solid #c9d6d3; background: #fff; color: #103c42; cursor: pointer; }
+.j .j-prepa:hover { background: #eef4f2; }

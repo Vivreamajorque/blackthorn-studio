@@ -17,11 +17,12 @@ const openTasks = a => (a.taches || []).filter(t => !t.fait)
 const LINKS = [['driveUrl', 'Drive'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['site', 'Site'], ['linkedin', 'LinkedIn']]
 const href = u => !u ? null : /^https?:\/\//.test(u) ? u : 'https://' + u
 
-export default function GestoriaLivementor({ crm }) {
+export default function GestoriaLivementor({ crm, openId = null }) {
   const store = useLivementor()
   const list = store.data.apprenants || []
   const [showArchive, setShowArchive] = useState(false)
-  const [sel, setSel] = useState(null)
+  const [sel, setSel] = useState(openId)
+  useEffect(() => { if (openId) setSel(openId) }, [openId])
   const today = todayInSpain()
   const shown = useMemo(() => list.filter(a => !!a.archive === showArchive)
     .sort((a, b) => (a.prochain || '9999').localeCompare(b.prochain || '9999') || a.nom.localeCompare(b.nom)), [list, showArchive])
@@ -85,6 +86,7 @@ export default function GestoriaLivementor({ crm }) {
               <span className="lm-item-main"><strong>{a.nom}</strong>
                 <small><span className={'lm-st st-' + (a.statut || '')}>{label(STATUTS, a.statut)}</span>
                   {rdv && <span> · RDV {rdvLabel(rdv)}</span>}
+                  {a.prepaRdv?.rdv && a.prepaRdv.rdv.slice(0, 10) >= today && <span className="lm-prepa-tag"> · prépa prête</span>}
                   {a.certification && a.certification >= today && <span> · Oral {d(a.certification)}</span>}
                   {oralPasse && <span className="late"> · oral passé, à mettre à jour</span>}</small></span>
               {n > 0 && <b className="lm-count" title="Tâches ouvertes">{n}</b>}
@@ -97,6 +99,25 @@ export default function GestoriaLivementor({ crm }) {
       </main>
     </div>
   </div>
+}
+
+// Fiche de préparation du prochain rendez-vous, déposée la veille au soir par l'agent LiveMentor.
+function Prepa({ p }) {
+  const quand = d(p.rdv.slice(0, 10)) + (p.rdv.length > 10 ? ' à ' + p.rdv.slice(11, 16) : '')
+  const bloc = (titre, texte) => texte ? <div><h4>{titre}</h4><p style={{ whiteSpace: 'pre-line' }}>{texte}</p></div> : null
+  const liste = (titre, items) => items?.length ? <div><h4>{titre}</h4><ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null
+  return <section className="mgc-panel lm-prepa">
+    <h3>Prépa du rendez-vous du {quand}</h3>
+    {p.objectif && <p className="lm-prepa-obj">{p.objectif}</p>}
+    <div className="lm-prepa-grid">
+      {bloc('Où il en est', p.ouEnEst)}
+      {bloc('Depuis la dernière fois', p.depuis)}
+      {bloc('Ses derniers messages', p.messages)}
+      {liste('Questions à poser', p.questions)}
+      {liste('À lui proposer', p.aProposer)}
+    </div>
+    {p.prepareLe && <p className="mgc-muted">Préparée le {d(p.prepareLe.slice(0, 10))} à {p.prepareLe.slice(11, 16)}.</p>}
+  </section>
 }
 
 function Fiche({ a, saving, update, today, rdvAuto }) {
@@ -132,6 +153,7 @@ function Fiche({ a, saving, update, today, rdvAuto }) {
       <label>E-mail (pour l’agenda)<input type="email" placeholder="adresse utilisée pour les RDV" defaultValue={a.email || ''} key={a.id + '-email'} disabled={saving} onBlur={ev => ev.target.value.trim() !== (a.email || '') && field('email', ev.target.value.trim())} /></label>
     </div>
     {rdvAuto && <p className="mgc-muted" style={{ marginTop: 6 }}>Prochain rendez-vous dans ton agenda : <strong>{rdvAuto}</strong></p>}
+    {a.prepaRdv?.rdv && a.prepaRdv.rdv.slice(0, 10) >= today && <Prepa p={a.prepaRdv} />}
     {a.certification && a.certification < today && a.statut === 'oral_prog' && <p className="mg-error" style={{ marginTop: 6 }}>L’oral du {d(a.certification)} est passé : mets à jour le statut (certifié, à reprogrammer…).</p>}
 
     <div className="mgc-tabs" style={{ marginTop: 14 }}>
