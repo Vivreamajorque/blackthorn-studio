@@ -9,6 +9,9 @@ import './atelier-theme.css'
 import './qg-uniform.css'
 import { ESPACE_HOST, ANCIENS_HOSTS, REDIRECTION_ACTIVE } from './lib/espace-url.mjs'
 
+// Version du QG : change le nom des fichiers publiés à chaque mise à jour importante.
+const QG_VERSION = '2026-12-01b'
+window.__QG_VERSION = QG_VERSION
 const api = '/api/gestoria-auth'
 
 async function auth(method, body) {
