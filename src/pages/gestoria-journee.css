@@ -267,7 +267,7 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .j-piece { display: inline-flex; align-items: center; gap: 6px; background: #f4f8f7; border-radius: 999px; padding: 4px 6px 4px 12px; font-size: .85rem; }
 .j-piece button { border: 0; background: none; font-size: 1.1rem; cursor: pointer; padding: 0 6px; }
 .j-piece-err { color: #b4532a; width: 100%; }
-.j .j-dabord .j-btn-on, .j .se-panel .av-ok { background: #103c42 !important; color: #fff !important; }
+.j .j-btn-on, .j .j-dabord .j-btn-on, .j .se-panel .av-ok { background: #103c42 !important; color: #fff !important; }
 .j .j-dabord .j-btn-ghost { background: #fff !important; color: #103c42 !important; border: 1px solid var(--ligne) !important; }
 
 /* ---------- Mes blocs de travail ---------- */
