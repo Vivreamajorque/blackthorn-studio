@@ -185,3 +185,22 @@ test('espace client : réserver une visio sur un créneau libre, voir sa facture
   assert.equal(r.status, 404)
   delete espace.disposForTests
 })
+
+test('espace client : une visio par semaine, et « Déjà réglé » compte l’acompte payé du projet', async () => {
+  const crm = seedCrm()
+  const nisha = crm.clients.find(c => c.nom === 'Nisha')
+  const projet = crm.projets.find(p => p.clientId === nisha.id)
+  Object.assign(projet, { visibleClient: true, rythmeVisio: 'semaine', visiosVendues: 0, dureeVisio: 45, visios: ['2099-11-30T10:00'], prochainRdv: '2099-11-30T10:00' })
+  crm.liens = { inv_n: { clientId: nisha.id, projetId: projet.id } }
+  crm.factures = { inv_n: { lignes: [{ description: 'Acompte', quantite: 1, prixCents: 55000 }], regime: 'es21', irpf: 0, echeance: '2026-11-30', note: '' } }
+  const workspace = { entries: [{ id: 'inv_n', kind: 'invoice', date: '2026-11-05', label: 'Nisha', reference: 'A-2026-001', amountCents: 66550, payment: 'paid' }], records: {} }
+  espace.blobForTests = fakeBlob({ [CRM_PATH]: crm, 'mi-gestoria/personal/v1/workspace.json': workspace })
+  espace.disposForTests = { disponibilites: async () => ['2099-12-02T10:00', '2099-12-08T10:00'] }
+  let r = await call({ method: 'GET', query: { t: nisha.portalToken } })
+  assert.equal(r.data.factures[0].projetId, projet.id)
+  assert.equal(r.data.factures[0].baseCents, 55000, 'le réglé se compte en HT')
+  assert.equal(r.data.projets.find(p => p.id === projet.id).rythmeVisio, 'semaine')
+  r = await call({ method: 'GET', query: { t: nisha.portalToken, dispos: projet.id } })
+  assert.deepEqual(r.data.creneaux, ['2099-12-08T10:00'], 'la semaine déjà prise disparaît')
+  delete espace.disposForTests
+})

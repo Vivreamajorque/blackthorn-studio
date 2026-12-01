@@ -505,7 +505,7 @@ function SharedSpaceForm({ project, onSave, onClose, saving }) {
   }
   const [p, setP] = useState(() => ({ type: project.type || 'standard', brief: project.brief || [], creneaux: project.creneaux || [],
     questions: project.questions || [], lecons: project.lecons || [],
-    visiosVendues: project.visiosVendues || 0, dureeVisio: project.dureeVisio || 60, lienVisio: project.lienVisio || '' }))
+    visiosVendues: project.visiosVendues || 0, rythmeVisio: project.rythmeVisio || '', dureeVisio: project.dureeVisio || 60, lienVisio: project.lienVisio || '' }))
   const upd = (k, id, field, v) => setP(x => ({ ...x, [k]: x[k].map(r => r.id === id ? { ...r, [field]: v } : r) }))
   const del = (k, id) => setP(x => ({ ...x, [k]: x[k].filter(r => r.id !== id) }))
   return <Dialog title={'Espace partagé · ' + project.nom} onClose={onClose}
@@ -517,7 +517,9 @@ function SharedSpaceForm({ project, onSave, onClose, saving }) {
       <h4>Visios réservées par la cliente</h4>
       <p className="mgc-muted">Elle choisit un créneau libre de ton agenda Google, du lundi au dimanche entre 9 h et 21 h, au moins 24 h à l’avance. Pour protéger un moment (pause, école), bloque-le dans ton agenda. Le rendez-vous s’ajoute à ton agenda du QG et tu es prévenue.</p>
       <div className="mgc-cols">
-        <label>Visios prévues au devis<input type="number" min="0" max="60" value={p.visiosVendues} onChange={e => setP(x => ({ ...x, visiosVendues: e.target.value }))} /></label>
+        <label>Rythme<select value={p.rythmeVisio} onChange={e => setP(x => ({ ...x, rythmeVisio: e.target.value }))}>
+          <option value="">Un nombre de visios</option><option value="semaine">Une visio par semaine</option></select></label>
+        {p.rythmeVisio !== 'semaine' && <label>Visios prévues au devis<input type="number" min="0" max="60" value={p.visiosVendues} onChange={e => setP(x => ({ ...x, visiosVendues: e.target.value }))} /></label>}
         <label>Durée d’une visio<select value={p.dureeVisio} onChange={e => setP(x => ({ ...x, dureeVisio: Number(e.target.value) }))}>
           {[30, 45, 60, 90].map(m => <option key={m} value={m}>{m < 60 ? m + ' min' : m === 60 ? '1 h' : '1 h 30'}</option>)}</select></label>
       </div>

@@ -183,7 +183,11 @@ function Accompagnement({ view, project, first, go }) {
   const inclus = (d.perimetre || []).map(nettoie).filter(t => t && !/^CHOISIS|^Paiement /i.test(t) && !/^Hors forfait/i.test(t))
   const hors = (d.perimetre || []).map(nettoie).find(t => /^Hors forfait/i.test(t))
   const ech = view.echeancier
-  const regle = ech.filter(e => e.statut === 'payee').reduce((s, e) => s + e.montantCents, 0)
+  // Déjà réglé = factures payées de CE projet (acompte compris), sinon les échéances payées.
+  const facturesProjet = (view.factures || []).filter(f => f.projetId === project.id)
+  const regle = facturesProjet.length ? facturesProjet.filter(f => f.payment === 'paid').reduce((s, f) => s + (f.baseCents ?? f.amountCents), 0)
+    : ech.filter(e => e.statut === 'payee').reduce((s, e) => s + e.montantCents, 0)
+  const avecSuivi = ech.length > 0 || facturesProjet.length > 0
   const total = devisBase(d)
   return <section className="esp-card esp-cadre">
     <span className="esp-tag ok">Devis {d.numero} accepté{d.signeLe ? ' le ' + formatDate(d.signeLe) : ''}</span>
@@ -193,8 +197,9 @@ function Accompagnement({ view, project, first, go }) {
     {hors && <p className="esp-muted">{hors}</p>}
     <dl className="esp-sum">
       <dt>Montant</dt><dd>{money(total)} HT</dd>
-      {ech.length > 0 && <><dt>Déjà réglé</dt><dd>{money(regle)}</dd><dt>Reste</dt><dd>{money(Math.max(0, total - regle))}</dd></>}
-      {project.visiosVendues > 0 && <><dt>Visios</dt><dd>{project.visios.length} réservée{project.visios.length > 1 ? 's' : ''} sur {project.visiosVendues}</dd></>}
+      {avecSuivi && <><dt>Déjà réglé</dt><dd>{money(regle)}</dd><dt>Reste</dt><dd>{money(Math.max(0, total - regle))}</dd></>}
+      {project.rythmeVisio === 'semaine' ? <><dt>Visios</dt><dd>1 par semaine</dd></> :
+        project.visiosVendues > 0 && <><dt>Visios</dt><dd>{project.visios.length} réservée{project.visios.length > 1 ? 's' : ''} sur {project.visiosVendues}</dd></>}
     </dl>
     <button className="esp-link" onClick={() => go('documents')}>Mon devis et mes factures</button>
   </section>
@@ -206,7 +211,8 @@ function ProchaineVisio({ project, visio, libres, first, busy, send, token }) {
   const [err, setErr] = useState('')
   const [choix, setChoix] = useState('')
   const [tous, setTous] = useState(false)
-  const reste = project.visiosVendues ? project.visiosVendues - project.visios.length : null
+  const reste = project.rythmeVisio === 'semaine' ? null : project.visiosVendues ? project.visiosVendues - project.visios.length : null
+  const duree = (project.dureeVisio < 60 ? project.dureeVisio + ' min' : project.dureeVisio / 60 + ' h').replace('1.5 h', '1 h 30')
   const charger = () => { setErr(''); setDispos('…'); fetch(api + '?t=' + encodeURIComponent(token) + '&dispos=' + encodeURIComponent(project.id), { cache: 'no-store' })
     .then(r => r.json().then(j => r.ok ? j : Promise.reject(j))).then(j => setDispos(j.creneaux)).catch(j => { setDispos(null); setErr(j?.error || 'Les disponibilités ne se chargent pas. Réessaie dans un instant.') }) }
   const reserver = async () => { if (await send({ op: 'reserver_visio', date: choix }, 'Visio réservée. ' + first + ' est prévenue.')) { setDispos(null); setChoix('') } else charger() }
@@ -221,7 +227,7 @@ function ProchaineVisio({ project, visio, libres, first, busy, send, token }) {
       <p className="esp-muted">Choisis le créneau qui t’arrange.</p>
       <div className="esp-chips">{libres.map(c => <button key={c.id} disabled={busy} onClick={() => send({ op: 'creneau', creneauId: c.id }, 'Visio réservée.')}>{shortRdv(c.date)}</button>)}</div>
     </> : reste === 0 ? <p className="esp-muted">Toutes tes visios sont réservées ou passées. Pour en ajouter une, écris à {first}.</p> : <>
-      <p className="esp-muted">{reste ? 'Il te reste ' + reste + ' visio' + (reste > 1 ? 's' : '') + ' de ' + (project.dureeVisio < 60 ? project.dureeVisio + ' min' : project.dureeVisio / 60 + ' h').replace('1.5 h', '1 h 30') + '. ' : ''}Réserve directement selon les disponibilités de {first} (heure de Paris et Bruxelles).</p>
+      <p className="esp-muted">{project.rythmeVisio === 'semaine' ? 'Tu as une visio de ' + duree + ' par semaine. ' : reste ? 'Il te reste ' + reste + ' visio' + (reste > 1 ? 's' : '') + ' de ' + duree + '. ' : ''}Réserve directement selon les disponibilités de {first} (heure de Paris et Bruxelles).</p>
       {!Array.isArray(dispos) ? <button className="esp-primary" disabled={dispos === '…'} onClick={charger}>{dispos === '…' ? 'Chargement…' : 'Choisir un créneau'}</button> :
         dispos.length === 0 ? <p className="esp-muted">Aucun créneau libre dans les 15 prochains jours. Écris à {first}, elle t’en propose un.</p> : <>
           {(tous ? jours : jours.slice(0, 4)).map(j => <div key={j} className="esp-jour"><strong>{cap(formatRdv(j))}</strong>
