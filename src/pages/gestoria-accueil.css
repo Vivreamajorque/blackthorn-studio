@@ -328,3 +328,15 @@
 .cx-msg-act button { background: none; border: 1px solid #c9dcd8; border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
 .cx-go { align-self: flex-start; background: var(--c); color: #fff; border: 0; border-radius: 999px; min-height: 44px; padding: 0 20px; font: inherit; font-weight: 700; cursor: pointer; }
 .cx-panel .mj-list, .cx-panel .mj-projects { background: #fff; border-radius: 16px; padding: 6px 10px; }
+
+/* Actions sous chaque élément : c'est fait, demain, note pour Alfred */
+.mj-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.mj-acts button { font: inherit; font-size: .78rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--trait, #d7dedc); background: #fff; color: #103c42; cursor: pointer; }
+.mj-acts button:hover:not(:disabled) { background: #eef4f2; }
+.mj-acts button:disabled { opacity: .5; cursor: default; }
+.mj-note { grid-column: 2 / -1; display: grid; gap: 6px; }
+.mj-note textarea { font: inherit; font-size: .88rem; width: 100%; box-sizing: border-box; border: 1px solid var(--trait, #d7dedc); border-radius: 10px; padding: 8px 10px; resize: vertical; }
+.mj-note div { display: flex; gap: 6px; justify-content: flex-end; }
+.mj-note button { font: inherit; font-size: .8rem; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--trait, #d7dedc); background: #fff; color: #103c42; cursor: pointer; }
+.mj-note button.on { background: #103c42 !important; color: #fff !important; border-color: #103c42; }
+.mj-note button.on:disabled { opacity: .5; }

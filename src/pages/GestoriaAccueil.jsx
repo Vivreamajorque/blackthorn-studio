@@ -41,6 +41,16 @@ function useActions(crm, saveCrm, today) {
     done: item => item.auto
       ? saveAlfred(a => ({ ...a, ecartes: { ...a.ecartes, [item.id]: today } }), 'C’est noté.')
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }), 'Bravo, c’est fait.'),
+    // Repousser à demain : une tâche passe à demain (rien n'est coché), un élément automatique se cache jusqu'à demain.
+    repousser: item => {
+      const demain = addDays(today, 1)
+      return item.auto
+        ? saveAlfred(a => ({ ...a, reportes: { ...Object.fromEntries(Object.entries(a.reportes || {}).filter(([, v]) => v > today)), [item.id]: demain } }), 'Repoussé à demain.')
+        : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, echeance: demain, quadrant: t.quadrant === 'faire' ? 'planifier' : t.quadrant } : t) }), 'Repoussé à demain.')
+    },
+    // Annotation : part dans la boîte d'Alfred avec l'élément concerné ; il la traite à son prochain passage.
+    annoter: (item, texte) => saveAlfred(a => ({ ...a, inbox: [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16),
+      texte: 'Note d’Amely sur « ' + String(item.titre || '').slice(0, 150) + ' » : ' + texte, traite: false, sur: { id: String(item.id), titre: String(item.titre || '').slice(0, 200) } }] }), 'Note envoyée à Alfred.'),
     add: (titre, q, echeance = '', domaine = '') => saveCrm(d => ({ ...d, taches: [...(d.taches || []), { id: uid('tac'), titre, quadrant: q, source: 'moi', creeLe: today, echeance, domaine }] })),
   }
 }
@@ -69,6 +79,8 @@ function DayRibbon({ events, today }) {
 function Item({ i, canSave, act, onGo, cibles, ici }) {
   const agent = i.agent && AGENTS.find(a => a.id === i.agent)?.nom
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
+  const [note, setNote] = useState(null)
+  const envoyer = () => { const t = String(note || '').trim(); if (t) act.annoter(i, t).then(ok => ok !== false && setNote(null)) }
   return <li className={'mj-item q-' + i.quadrant}>
     <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => act.done(i)} aria-label={'Fait : ' + i.titre} />
     <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId)} role={i.go || i.lien ? 'button' : undefined}>
@@ -80,6 +92,15 @@ function Item({ i, canSave, act, onGo, cibles, ici }) {
       <option value="">Ranger ailleurs…</option>{cibles.filter(c => c.k !== ici).map(c => <option key={c.k} value={c.k}>{c.nom}</option>)}</select>
       : <select aria-label="Déplacer" value={i.quadrant} disabled={!canSave} onChange={e => act.move(i, e.target.value)}>
       {QUADRANTS.map(x => <option key={x.id} value={x.id}>{x.titre}</option>)}</select>}
+    <div className="mj-acts">
+      <button type="button" disabled={!canSave} onClick={() => act.done(i)}>C’est fait</button>
+      <button type="button" disabled={!canSave} onClick={() => act.repousser(i)}>Demain</button>
+      <button type="button" disabled={!canSave} aria-expanded={note !== null} onClick={() => setNote(note === null ? '' : null)}>Note pour Alfred</button>
+    </div>
+    {note !== null && <form className="mj-note" onSubmit={e => { e.preventDefault(); envoyer() }}>
+      <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Ex. : attendre la réponse de Nisha, ou à faire avant vendredi" aria-label={'Note pour Alfred sur : ' + i.titre} />
+      <div><button type="button" onClick={() => setNote(null)}>Annuler</button><button className="on" disabled={!canSave || !String(note).trim()}>Envoyer à Alfred</button></div>
+    </form>}
   </li>
 }
 

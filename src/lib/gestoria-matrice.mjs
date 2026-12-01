@@ -141,7 +141,7 @@ export function autoItems({ entries = [], crm, today, lm = null }) {
 export function matrice({ entries, crm, today, lm = null }) {
   const al = crm.alfred || {}
   const items = autoItems({ entries, crm, today, lm })
-    .filter(i => !al.ecartes?.[i.id])
+    .filter(i => !al.ecartes?.[i.id] && !(al.reportes?.[i.id] > today))
     .map(i => al.deplaces?.[i.id] ? { ...i, quadrant: al.deplaces[i.id] } : i)
   for (const t of crm.taches || []) if (!t.fait) {
     const late = t.echeance && t.echeance <= today && t.quadrant === 'planifier'

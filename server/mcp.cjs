@@ -404,7 +404,7 @@ async function callTool(name, args, blob) {
     return {
       date: d, priorite_actuelle: crm.alfred?.priorite || null, dernier_passage_alfred: crm.alfred?.majLe || null,
       matrice: Object.fromEntries(QUADRANTS.map(q => [q.id, { titre: q.titre, elements: m[q.id].map(i => ({ id: i.id, titre: i.titre, detail: i.detail || '', auto: !!i.auto, agent: i.agent || null })) }])),
-      boite_alfred_a_classer: (crm.alfred?.inbox || []).filter(x => !x.traite).map(x => ({ id: x.id, date: x.date, texte: x.texte, ...(x.fichier && { fichier: x.fichier.nom + ' (' + x.fichier.mime + ') : lis-le avec alfred_lire_fichier' }) })),
+      boite_alfred_a_classer: (crm.alfred?.inbox || []).filter(x => !x.traite).map(x => ({ id: x.id, date: x.date, texte: x.texte, ...(x.sur && { annotation_sur: x.sur.titre }), ...(x.fichier && { fichier: x.fichier.nom + ' (' + x.fichier.mime + ') : lis-le avec alfred_lire_fichier' }) })),
       ce_que_tu_sais_d_amely: (crm.alfred?.profil || []).map(x => x.texte),
       a_valider: (crm.propositions || []).filter(x => x.statut === 'a_valider').map(x => ({ agent: x.agent, titre: x.titre, depuis: x.creeLe })),
       messages_non_lus: (crm.messages?.items || []).filter(x => !x.vu).map(x => ({ source: x.source, de: x.de, sujet: x.sujet, apercu: x.apercu || '', date: x.date })),

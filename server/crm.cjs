@@ -167,6 +167,8 @@ function cleanAlfred(a) {
     cartes: Object.fromEntries(['clients', 'atelier', 'messages', 'compta', 'developper', 'livementor', 'perso'].map(k => [k, str(a.cartes && a.cartes[k], 600)]).filter(([, v]) => v)),
     inbox: (Array.isArray(a.inbox) ? a.inbox : []).filter(x => x && (str(x.texte).trim() || fichier(x.fichier?.id))).slice(-100).map(x => ({
       id: id(x.id) || newId('inb'), date: str(x.date, 25), texte: str(x.texte, 3000).trim(), traite: x.traite === true, resultat: str(x.resultat, 500),
+      // Annotation posée sur un élément de la journée : Alfred sait de quoi elle parle.
+      ...(str(x.sur?.titre).trim() && { sur: { id: str(x.sur.id, 120), titre: str(x.sur.titre, 200) } }),
       ...(fichier(x.fichier?.id) && { fichier: { id: x.fichier.id, nom: str(x.fichier.nom, 160) || 'document', mime: oneOf(x.fichier.mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], 'image/png') } }),
     })),
     // Ce qu'Alfred apprend d'Amely au fil du temps (habitudes, préférences, façons de ranger). Elle peut tout voir et retirer.
@@ -176,6 +178,8 @@ function cleanAlfred(a) {
     // Rangements corrigés par Amely (élément → client ou pilier) : ils priment sur le classement automatique.
     ranges: map(a.ranges, v => /^(c:[\w-]{1,40}|compta|developper|communication|divers)$/.test(String(v)) ? String(v) : ''),
     ecartes: map(a.ecartes, v => date(v)),
+    // Éléments automatiques repoussés : cachés jusqu'à la date indiquée.
+    reportes: map(a.reportes, v => date(v)),
     // Priorités du jour cochées « C'est fait » dans l'encart d'Alfred.
     prioFaites: (Array.isArray(a.prioFaites) ? a.prioFaites : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le) })),
     // « Repousser à demain » depuis l'encart D'abord : la priorité disparaît jusqu'à la date « au ».
