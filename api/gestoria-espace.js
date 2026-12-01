@@ -18,7 +18,9 @@ function invoicesFor(entries, crm, client) {
 
 // Lundi de la semaine d'une date « AAAA-MM-JJ… » : sert au rythme « une visio par semaine ».
 const lundi = d => { const t = new Date(d.slice(0, 10) + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10) }
-const semaineDejaPrise = (projet, date) => projet.rythmeVisio === 'semaine' && projet.visios.some(v => lundi(v) === lundi(date))
+// La visio hebdomadaire est commune à tous les projets du client : une seule par semaine, quel que soit le projet.
+const semaineDejaPrise = (crm, projet, date) => projet.rythmeVisio === 'semaine' &&
+  crm.projets.filter(x => x.clientId === projet.clientId && x.rythmeVisio === 'semaine').some(x => x.visios.some(v => lundi(v) === lundi(date)))
 
 function echeancesFor(crm, client, entries) {
   return (crm.echeances || []).filter(e => e.clientId === client.id)
@@ -86,7 +88,7 @@ module.exports = async function handler(req, res) {
       if (!p) return res.status(404).end()
       try {
         const { disponibilites } = module.exports.disposForTests || require('../server/dispos.cjs')
-        return res.status(200).json({ duree: p.dureeVisio, creneaux: (await disponibilites(crm, p.dureeVisio)).filter(d => !semaineDejaPrise(p, d)) })
+        return res.status(200).json({ duree: p.dureeVisio, creneaux: (await disponibilites(crm, p.dureeVisio)).filter(d => !semaineDejaPrise(crm, p, d)) })
       } catch { return res.status(503).json({ error: 'Les disponibilités ne se chargent pas pour le moment. Réessaie dans quelques minutes.' }) }
     }
 
@@ -176,7 +178,7 @@ module.exports = async function handler(req, res) {
         const date = String(body.date || '')
         if (projet.visiosVendues && projet.visios.length >= projet.visiosVendues) return res.status(403).json({ error: 'Toutes les visios prévues sont déjà réservées. Écris à ta consultante pour en ajouter.' })
         if (projet.prochainRdv && projet.prochainRdv.slice(0, 16) > new Date(Date.now() + 3600e3).toISOString().slice(0, 16) && projet.visios.includes(projet.prochainRdv.slice(0, 16))) return res.status(403).json({ error: 'Tu as déjà une visio réservée. Elle doit avoir lieu avant d’en réserver une autre.' })
-        if (semaineDejaPrise(projet, date)) return res.status(403).json({ error: 'Tu as déjà une visio cette semaine-là. Choisis un créneau dans une autre semaine.' })
+        if (semaineDejaPrise(crm, projet, date)) return res.status(403).json({ error: 'Tu as déjà une visio cette semaine-là. Choisis un créneau dans une autre semaine.' })
         const { disponibilites } = module.exports.disposForTests || require('../server/dispos.cjs')
         let libres
         try { libres = await disponibilites(crm, projet.dureeVisio) } catch { return res.status(503).json({ error: 'Réservation impossible pour le moment. Réessaie dans quelques minutes.' }) }

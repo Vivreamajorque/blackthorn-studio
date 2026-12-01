@@ -202,5 +202,10 @@ test('espace client : une visio par semaine, et « Déjà réglé » compte l’
   assert.equal(r.data.projets.find(p => p.id === projet.id).rythmeVisio, 'semaine')
   r = await call({ method: 'GET', query: { t: nisha.portalToken, dispos: projet.id } })
   assert.deepEqual(r.data.creneaux, ['2099-12-08T10:00'], 'la semaine déjà prise disparaît')
+  const autre = { ...projet, id: 'prj_autre2', nom: 'Autre', visios: [], prochainRdv: '' }
+  crm.projets.push(autre)
+  espace.blobForTests = fakeBlob({ [CRM_PATH]: crm, 'mi-gestoria/personal/v1/workspace.json': workspace })
+  r = await call({ method: 'GET', query: { t: nisha.portalToken, dispos: autre.id } })
+  assert.deepEqual(r.data.creneaux, ['2099-12-08T10:00'], 'une seule visio par semaine, tous projets confondus')
   delete espace.disposForTests
 })
