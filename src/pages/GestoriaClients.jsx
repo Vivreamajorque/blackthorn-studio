@@ -3,6 +3,7 @@ import { money, uid, toCents, fromCents, clientInvoices, baseCents, devisBase, c
 import { formatDate, todayInSpain } from '../lib/gestoria-calendar.mjs'
 import DevisTab from './GestoriaDevis'
 import { printDocument, missingForInvoice, adresseClient } from '../lib/gestoria-documents.mjs'
+import { lienEspace } from '../lib/espace-url.mjs'
 import './gestoria-clients.css'
 
 export const PROJECT_STATUS = {
@@ -743,7 +744,7 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
   const saveConstruction = (p, fn, msg) => saveCrm(data => ({ ...data, projets: data.projets.map(x => x.id === p.id ? { ...x, construction: fn(x.construction || {}) } : x) }), msg)
   const projects = crm.projets.filter(p => p.clientId === client.id)
   const invoices = clientInvoices(entries, crm, client)
-  const link = window.location.origin + '/espace/' + client.portalToken
+  const link = lienEspace(client.portalToken)
 
   const saveProject = p => saveCrm(data => ({ ...data, projets: p.id && data.projets.some(x => x.id === p.id)
     ? data.projets.map(x => x.id === p.id ? { ...p, construction: x.construction } : x) : [...data.projets, { ...p, id: uid('prj'), clientId: client.id }] }), 'Projet enregistré.')

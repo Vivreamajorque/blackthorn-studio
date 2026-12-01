@@ -7,6 +7,7 @@ import './style.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './atelier-theme.css'
 import './qg-uniform.css'
+import { ESPACE_HOST, ANCIENS_HOSTS, REDIRECTION_ACTIVE } from './lib/espace-url.mjs'
 
 const api = '/api/gestoria-auth'
 
@@ -130,7 +131,17 @@ function App() {
 }
 
 const espace = window.location.pathname.match(/^\/espace\/([A-Za-z0-9_-]{32})\/?$/)
-createRoot(document.getElementById('root')).render(espace ? <GestoriaEspace token={espace[1]} /> : <App />)
+if (espace) {
+  // Espace client : rien ne rappelle le QG (titre d'onglet, icône d'écran d'accueil).
+  document.title = 'Ton espace · Range Ton Biz'
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'Mon espace')
+  document.querySelector('link[rel="manifest"]')?.remove()
+}
+if (espace && REDIRECTION_ACTIVE && ANCIENS_HOSTS.includes(window.location.hostname)) {
+  window.location.replace('https://' + ESPACE_HOST + window.location.pathname + window.location.search + window.location.hash)
+} else {
+  createRoot(document.getElementById('root')).render(espace ? <GestoriaEspace token={espace[1]} /> : <App />)
+}
 
 // Mises à jour : sur l'écran d'accueil du téléphone ou de l'iPad, l'appli reste ouverte longtemps et garde l'ancienne version.
 // On vérifie au retour sur l'appli, quand la fenêtre reprend la main, et toutes les 3 minutes pendant qu'on s'en sert.
