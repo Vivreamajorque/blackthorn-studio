@@ -35,7 +35,7 @@ function devisFor(crm, client) {
 
 function view(crm, client, entries) {
   return {
-    client: { nom: client.nom, contact: client.contact, raisonSociale: client.raisonSociale, adresse: client.adresse, nif: client.nif, pays: client.pays, type: client.type },
+    client: { nom: client.nom, contact: client.contact, raisonSociale: client.raisonSociale, adresse: client.adresse, rue: client.rue, codePostal: client.codePostal, ville: client.ville, rcs: client.rcs, nif: client.nif, pays: client.pays, type: client.type },
     consultante: { nom: crm.emetteur?.nom || 'Amely', email: crm.emetteur?.email || '' },
     emetteur: crm.emetteur || {},
     devis: devisFor(crm, client),

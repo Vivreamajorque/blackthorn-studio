@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { money, uid, toCents, fromCents, clientInvoices, baseCents, devisBase, clientPotential, livementorEstimate } from '../lib/gestoria-crm'
 import { formatDate, todayInSpain } from '../lib/gestoria-calendar.mjs'
 import DevisTab from './GestoriaDevis'
-import { printDocument, missingForInvoice } from '../lib/gestoria-documents.mjs'
+import { printDocument, missingForInvoice, adresseClient } from '../lib/gestoria-documents.mjs'
 import './gestoria-clients.css'
 
 export const PROJECT_STATUS = {
@@ -61,7 +61,6 @@ function ClientForm({ client, onSave, onClose, saving }) {
       </div>
       <div className="mgc-cols">
         <label>Type<select {...f('type')}><option value="entreprise">Entreprise / pro</option><option value="particulier">Particulier</option></select></label>
-        <label>Pays<select {...f('pays')}><option value="">—</option>{PAYS.map(p => <option key={p}>{p}</option>)}</select></label>
         <label>Arrivé par<select {...f('canal')}><option value="">—</option>{CANAUX.map(p => <option key={p}>{p}</option>)}</select></label>
       </div>
       <div className="mgc-cols">
@@ -71,12 +70,26 @@ function ClientForm({ client, onSave, onClose, saving }) {
           <option value="">Seulement celles créées ici</option><option value="malt">Toutes les factures Malt</option><option value="livementor">Toutes les factures LiveMentor</option>
         </select></label>
       </div>
+      <h4>Pour les factures et les devis</h4>
+      <p className="mgc-muted">Le nom affiché reste « {c.nom || '…'} » dans le QG. Sur les factures, c’est le nom légal qui s’imprime.</p>
+      <label>Nom légal (raison sociale)<input {...f('raisonSociale')} placeholder={c.nom} /></label>
+      <label>Rue et numéro<input {...f('rue')} placeholder={c.adresse && !c.rue ? c.adresse.split('\n')[0] : ''} /></label>
       <div className="mgc-cols">
-        <label>Raison sociale (facture)<input {...f('raisonSociale')} /></label>
-        <label>NIF / TVA intracom.<input {...f('nif')} /></label>
-        <label>E-mail<input type="email" {...f('email')} /></label>
+        <label>Code postal<input {...f('codePostal')} /></label>
+        <label>Ville<input {...f('ville')} /></label>
+        <label>Pays<select {...f('pays')}><option value="">—</option>{PAYS.map(p => <option key={p}>{p}</option>)}</select></label>
       </div>
-      <label>Adresse de facturation<textarea {...f('adresse')} /></label>
+      {c.adresse && !c.rue && !c.ville && <p className="mgc-muted">Adresse actuelle (ancien format) : {c.adresse.replace(/\n/g, ', ')}. Remplis les champs ci-dessus : ils la remplaceront sur les factures.</p>}
+      <div className="mgc-cols">
+        <label>RCS / SIREN<input {...f('rcs')} placeholder="RCS Paris 752 946 863" /></label>
+        <label>N° de TVA intracom. (ou NIF)<input {...f('nif')} placeholder="FR49752946863" /></label>
+        <label>E-mail de contact<input type="email" {...f('email')} /></label>
+      </div>
+      <div className="mgc-cols">
+        <label>Régime d’IVA par défaut<select {...f('regimeDefaut')}><option value="">Automatique (selon pays et type)</option>
+          {Object.entries(REGIMES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label>Retenue IRPF par défaut<select {...f('irpfDefaut')}><option value="">Automatique</option><option value="0">0 %</option><option value="7">7 %</option><option value="15">15 %</option></select></label>
+      </div>
       <label>Notes<textarea {...f('notes')} /></label>
     </div>
   </Dialog>
@@ -190,6 +203,10 @@ function nextReference(entries, serie, year) {
 }
 
 function defaultRegime(client) {
+  const auto = regimeAuto(client)
+  return { regime: client.regimeDefaut || auto.regime, irpf: client.irpfDefaut !== '' && client.irpfDefaut !== undefined ? String(client.irpfDefaut) : auto.irpf }
+}
+function regimeAuto(client) {
   const pays = client.pays || 'Espagne'
   const pro = client.type !== 'particulier'
   if (pays === 'Espagne') return { regime: 'es21', irpf: pro ? '15' : '0' }
@@ -788,17 +805,19 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
             <td>{e.reference || '—'}{e.source === 'malt' && <span className="mgc-badge" style={{ marginLeft: 6 }}>Malt</span>}{e.source === 'livementor' && <span className="mgc-badge" style={{ marginLeft: 6 }}>LiveMentor</span>}</td>
             <td>{formatDate(e.date)}</td><td><PaymentBadge entry={e} /></td><td className="mgc-num">{money(e.amountCents)}</td>
             <td className="mgc-num">
-              {crm.factures?.[e.id] && <button onClick={() => reprint(e, crm.factures[e.id], client, crm.emetteur || {})}>PDF</button>}{' '}
+              {crm.factures?.[e.id] && <button title="Régénère le PDF avec la fiche client à jour : même numéro, même date, même montant" onClick={() => reprint(e, crm.factures[e.id], client, crm.emetteur || {})}>PDF à jour</button>}{' '}
               {e.payment !== 'paid' && <button disabled={!canSave} onClick={() => markPaid(e)}>Pointer payée</button>}</td>
           </tr>)}</tbody></table>}
       <p className="mgc-muted" style={{ marginBottom: 0 }}>Ces factures sont celles de ton registre. Pour les modifier ou joindre la pièce : <button className="mgc-link" onClick={onFinance}>Factures &amp; dépenses</button>.</p>
     </section>}
 
     {tab === 'infos' && <section className="mgc-panel mgc-cols">
-      <div><div className="mgc-muted">Raison sociale</div>{client.raisonSociale || '—'}</div>
-      <div><div className="mgc-muted">NIF / TVA</div>{client.nif || '—'}</div>
+      <div><div className="mgc-muted">Nom légal (factures)</div>{client.raisonSociale || client.nom + ' (nom affiché, pas de nom légal)'}</div>
+      <div><div className="mgc-muted">TVA intracom. / NIF</div>{client.nif || '—'}</div>
+      <div><div className="mgc-muted">RCS / SIREN</div>{client.rcs || '—'}</div>
       <div><div className="mgc-muted">E-mail</div>{client.email || '—'}</div>
-      <div><div className="mgc-muted">Adresse</div><div style={{ whiteSpace: 'pre-line' }}>{client.adresse || '—'}</div></div>
+      <div><div className="mgc-muted">Adresse de facturation</div><div style={{ whiteSpace: 'pre-line' }}>{adresseClient(client) || '—'}</div></div>
+      <div><div className="mgc-muted">Régime par défaut</div>{REGIMES[defaultRegime(client).regime]}{Number(defaultRegime(client).irpf) ? ' · IRPF ' + defaultRegime(client).irpf + ' %' : ''}{client.regimeDefaut ? '' : ' (automatique)'}</div>
       <div style={{ gridColumn: '1 / -1' }}><div className="mgc-muted">Notes</div><div style={{ whiteSpace: 'pre-line' }}>{client.notes || '—'}</div></div>
       <div style={{ gridColumn: '1 / -1' }}><div className="mgc-muted">Lien de son espace (à ne partager qu’avec lui)</div>
         <button className="mgc-link" disabled={!canSave} onClick={() => window.confirm('Créer un nouveau lien ? L’ancien ne marchera plus.') &&

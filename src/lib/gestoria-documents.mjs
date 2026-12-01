@@ -32,6 +32,13 @@ export function totalsOf(lignes, regime, irpf = 0) {
   return { lines, base, quota, withholding, total: base + quota - withholding }
 }
 
+// Adresse de facturation d'un client : les champs détaillés de la fiche, sinon l'ancien champ libre.
+export function adresseClient(client = {}) {
+  const ligneVille = [client.codePostal, client.ville].map(v => String(v || '').trim()).filter(Boolean).join(' ')
+  const detail = [client.rue, ligneVille, (client.rue || ligneVille) ? client.pays : ''].map(v => String(v || '').trim()).filter(Boolean)
+  return detail.length ? detail.join('\n') : String(client.adresse || '').trim()
+}
+
 // Ce qui manque pour qu'un document soit conforme (bloque l'émission d'une facture).
 export function missingForInvoice({ emetteur = {}, client = {}, regime }) {
   const missing = []
@@ -39,7 +46,7 @@ export function missingForInvoice({ emetteur = {}, client = {}, regime }) {
   if (!String(emetteur.nif || '').trim()) missing.push('ton NIF')
   if (!String(emetteur.adresse || '').trim()) missing.push('ton adresse')
   if (!String(client.raisonSociale || client.nom || '').trim()) missing.push('le nom du client')
-  if (!String(client.adresse || '').trim()) missing.push('l’adresse du client')
+  if (!adresseClient(client)) missing.push('l’adresse du client')
   if (regime === 'eu' && !String(client.nif || '').trim()) missing.push('le numéro de TVA du client')
   return missing
 }
@@ -108,7 +115,7 @@ export function buildDocumentHtml({ kind, numero, date, due, serviceDate, validi
 <div class="card"><small>${isDevis ? 'Prestataire' : 'Émetteur <span class="es">· Emisor</span>'}</small><p class="nm">${esc(emetteur.nom)}</p>
 <p>${emetteur.nif ? 'NIF : ' + esc(emetteur.nif) + '<br>' : ''}${nl(emetteur.adresse)}${emetteur.email ? '<br>' + esc(emetteur.email) : ''}</p></div>
 <div class="card"><small>${isDevis ? 'Cliente' : 'Client <span class="es">· Cliente</span>'}</small><p class="nm">${esc(clientName)}</p>
-<p>${client.nif ? (regime === 'eu' ? 'TVA : ' : 'NIF : ') + esc(client.nif) + '<br>' : ''}${nl(client.adresse)}</p></div></div>
+<p>${nl(adresseClient(client))}${client.rcs ? '<br>' + esc(client.rcs) : ''}${client.nif ? '<br>' + (regime === 'eu' ? 'TVA intracom. : ' : 'NIF : ') + esc(client.nif) : ''}</p></div></div>
 ${intro ? `<p class="intro">${nl(intro)}</p>` : ''}
 <table><thead><tr><th>${isDevis ? 'Prestation' : 'Description <span class="es">· Concepto</span>'}</th><th class="n">Qté</th><th class="n">Prix HT</th><th class="n">Montant HT</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="tot avoid"><div><span>Base imposable <span class="es">· Base imponible</span></span><span>${money(t.base)}</span></div>

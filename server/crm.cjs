@@ -53,6 +53,10 @@ function cleanClient(c) {
     type: oneOf(c.type, ['entreprise', 'particulier'], 'entreprise'), pays: str(c.pays, 40), canal: str(c.canal, 40),
     statut: oneOf(c.statut, CLIENT_STATUS, 'actif'), tarifJourCents: cents(c.tarifJourCents), email: str(c.email, 160),
     raisonSociale: str(c.raisonSociale, 160), nif: str(c.nif, 40), adresse: str(c.adresse, 400), notes: str(c.notes, 2000),
+    // Coordonnées de facturation détaillées (elles priment sur « adresse », gardée pour les anciennes fiches).
+    rue: str(c.rue, 200), codePostal: str(c.codePostal, 20), ville: str(c.ville, 80), rcs: str(c.rcs, 60),
+    regimeDefaut: oneOf(c.regimeDefaut, ['', 'es21', 'eu', 'other'], ''),
+    irpfDefaut: c.irpfDefaut === '' || c.irpfDefaut === undefined || c.irpfDefaut === null ? '' : String(Math.min(Math.max(Math.round(Number(c.irpfDefaut) || 0), 0), 21)),
     source: oneOf(c.source, ['', 'direct', 'malt', 'livementor'], ''), portalToken: token(c.portalToken) || newToken(),
     createdAt: date(c.createdAt) || new Date().toISOString().slice(0, 10),
     // Chiffres de suivi propres au client (ex. LiveMentor : jauge, apprenants actifs), avec leur date.

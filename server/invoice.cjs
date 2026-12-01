@@ -5,6 +5,10 @@ const EU_CODES = { France: 'FR', Belgique: 'BE', Allemagne: 'DE', Italie: 'IT', 
 const REGIMES = { es21: 'IVA 21 %', eu: 'Autoliquidation UE (0 %)', other: 'Hors UE (0 %)' }
 
 function defaultRegime(client) {
+  const auto = regimeAuto(client)
+  return { regime: client.regimeDefaut || auto.regime, irpf: client.irpfDefaut !== '' && client.irpfDefaut !== undefined && client.irpfDefaut !== null ? Number(client.irpfDefaut) : auto.irpf }
+}
+function regimeAuto(client) {
   const pays = client.pays || 'Espagne'
   const pro = client.type !== 'particulier'
   if (pays === 'Espagne') return { regime: 'es21', irpf: pro ? 15 : 0 }

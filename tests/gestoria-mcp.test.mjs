@@ -47,6 +47,9 @@ test('connexion OAuth : PKCE obligatoire, code à usage unique, révocation', as
 test('facture dictée : préparation sans écriture, émission après confirmation, registre valide', async () => {
   const crm = seedCrm()
   crm.emetteur.nif = 'X0000000T'
+  const decat = crm.clients.find(c => c.nom === 'Decathlon')
+  Object.assign(crm.clients.find(c => c.nom === 'Nisha'), { rue: 'Rue A 1', codePostal: '1000', ville: 'Bruxelles' })
+  Object.assign(decat, { raisonSociale: 'DECATHLON SE', rue: '4 bd de Mons', codePostal: '59650', ville: 'Villeneuve-d’Ascq', nif: 'FR00000000000' })
   const blob = fakeBlob({ [CRM_PATH]: crm, [WS]: { entries: [
     { id: 'inv_old', kind: 'invoice', date: '2026-10-01', label: 'X', reference: 'A-2026-004', amountCents: 100, payment: 'paid', paymentDate: '2026-10-02' },
   ], records: {} } })
@@ -94,7 +97,7 @@ test('Alfred : noter, faire le point, classer et terminer sans toucher à la com
   const blob = fakeBlob({ [CRM_PATH]: crm, [WS]: ws })
   const before = blob.store.get(WS).body
   await mcp.callTool('alfred_noter', { texte: 'Appeler la banque' }, blob)
-  await mcp.callTool('alfred_noter', { titre: 'Préparer le carrousel', quadrant: 'planifier', echeance: '2026-12-01' }, blob)
+  await mcp.callTool('alfred_noter', { titre: 'Préparer le carrousel', quadrant: 'planifier', echeance: '2099-12-01' }, blob)
   let p = await mcp.callTool('alfred_point', {}, blob)
   assert.equal(p.boite_alfred_a_classer.length, 1)
   assert.ok(p.matrice.faire.elements.some(e => e.titre.includes('A-1')), 'facture en retard en urgent')
@@ -179,4 +182,33 @@ test('Alfred : lit une capture déposée, la range chez le client et retient ce 
   const p2 = await mcp.callTool('alfred_point', {}, blob)
   assert.deepEqual(p2.ce_que_tu_sais_d_amely, ['Range les captures de Nisha dans son projet'])
   await assert.rejects(mcp.callTool('alfred_lire_fichier', { id: 'inb_inconnu' }, blob))
+})
+
+test('fiche client : récap avant/après, rien sans jeton ni oui, montants intacts, PDF au nom légal', async () => {
+  const crm = seedCrm()
+  const lmId = crm.clients.find(c => c.nom === 'LiveMentor').id
+  Object.assign(crm.clients.find(c => c.id === lmId), { pays: 'France', type: 'entreprise', raisonSociale: '', rcs: '', nif: '' })
+  const ws = { entries: [{ id: 'inv_lm', kind: 'invoice', date: '2026-12-01', reference: 'LL-2026-003', amountCents: 68572, payment: 'pending', label: 'X' }], records: {} }
+  const blob = fakeBlob({ [CRM_PATH]: crm, [WS]: ws })
+  const wsAvant = blob.store.get(WS).body
+  const prep = await mcp.callTool('preparer_modif_client', { client: 'livementor', nom_legal: 'LEARNINGSHELTER', rue: '10 rue de Penthièvre',
+    code_postal: '75008', ville: 'Paris', pays: 'France', rcs: 'RCS Paris 752 946 863', tva_intracom: 'FR49752946863' }, blob)
+  assert.equal(prep.recapitulatif.length, 6, 'pays inchangé : pas dans le récap')
+  assert.deepEqual(prep.recapitulatif[0], { champ: 'Nom légal (factures)', avant: '—', apres: 'LEARNINGSHELTER' })
+  assert.equal(read(blob, CRM_PATH).clients.find(c => c.id === lmId).raisonSociale, '', 'rien écrit à la préparation')
+  await assert.rejects(mcp.callTool('modifier_client', { jeton: prep.jeton + 'x', confirmation: 'modifier' }, blob), /Jeton/)
+  await assert.rejects(mcp.callTool('preparer_modif_client', { client: 'livementor', email: 'pas-un-mail' }, blob), /E-mail invalide/)
+  await mcp.callTool('modifier_client', { jeton: prep.jeton, confirmation: 'modifier' }, blob)
+  const lm = read(blob, CRM_PATH).clients.find(c => c.id === lmId)
+  assert.equal(lm.nom, 'LiveMentor', 'le nom affiché ne bouge pas')
+  assert.equal(lm.raisonSociale, 'LEARNINGSHELTER')
+  assert.equal(lm.rcs, 'RCS Paris 752 946 863')
+  assert.equal(blob.store.get(WS).body, wsAvant, 'aucune facture ni montant touché')
+  const liste = await mcp.callTool('lister_clients', {}, blob)
+  const l = liste.find(x => x.nom === 'LiveMentor')
+  assert.equal(l.nom_legal, 'LEARNINGSHELTER'); assert.equal(l.tva_intracom, 'FR49752946863'); assert.equal(l.code_postal, '75008')
+  const { buildDocumentHtml } = await import('../src/lib/gestoria-documents.mjs')
+  const html = buildDocumentHtml({ kind: 'invoice', numero: 'LL-2026-003', date: '2026-12-01', client: lm, emetteur: crm.emetteur,
+    lignes: [{ description: 'Mentorat', quantite: 1, prixCents: 68572 }], regime: 'eu', irpf: 0 })
+  for (const t of ['LEARNINGSHELTER', '10 rue de Penthièvre', '75008 Paris', 'RCS Paris 752 946 863', 'FR49752946863', 'LL-2026-003', '685,72']) assert.ok(html.includes(t), t)
 })
