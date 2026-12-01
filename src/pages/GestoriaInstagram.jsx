@@ -11,7 +11,7 @@ const COMPTE_KEY = 'qg-instagram-compte'
 const readCompte = () => { try { return COMPTES.includes(localStorage.getItem(COMPTE_KEY)) ? localStorage.getItem(COMPTE_KEY) : COMPTES[0] } catch { return COMPTES[0] } }
 const STATUTS = ['idée', 'à monter', 'monté', 'publié en essai', 'partagé à tous', 'abandonné']
 const STATS = [['vues', 'Vues'], ['partages', 'Partages'], ['enregistrements', 'Enreg.'], ['likes', 'Likes'], ['commentaires', 'Comm.']]
-const PAR_JOUR = 10
+const PAR_JOUR = 5
 const OBJ = { abonnés: 'Abonnés', enregistrements: 'Enregistrements', partages: 'Partages', commentaires: 'Commentaires', vitrine: 'Vitrine pro' }
 
 const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) }
