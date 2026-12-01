@@ -21,6 +21,7 @@ import GestoriaPilotage from './GestoriaPilotage'
 import GestoriaAgenda from './GestoriaAgenda'
 import GestoriaAccueil, { GestoriaEquipe } from './GestoriaAccueil'
 import GestoriaLivementor from './GestoriaLivementor'
+import GestoriaInstagram from './GestoriaInstagram'
 
 const ENTITIES = [
   { id: 'independent', name: 'Mon activité', subtitle: 'Prestations et accompagnement' },
@@ -33,11 +34,13 @@ const NAV = [
   ['clients', 'Clients', 'M8 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M16 3.5a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6', ['clients', 'livementor']],
   ['prospection', 'Développer', 'M3 17l6-6 4 4 8-8M15 7h6v6', ['prospection']],
   ['overview', 'Compta', 'M4 4h16v16H4zM4 9h16M9 9v11m4-7h4m-4 3h4', ['overview', 'finance', 'payments', 'tasks', 'pilotage', 'archives']],
+  ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram']],
   ['agenda', 'Agenda', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', ['agenda']],
   ['equipe', 'Équipe', 'M12 4a3 3 0 100 6 3 3 0 000-6zM6 20v-1a6 6 0 0112 0v1M4 9a2 2 0 100 4M20 9a2 2 0 110 4', ['equipe']],
 ]
 const SUBTABS = {
   clients: [['clients', 'Clients'], ['livementor', 'LiveMentor']],
+  instagram: [['instagram', 'Instagram']],
   overview: [['overview', 'Vue d’ensemble'], ['finance', 'Factures & dépenses'], ['payments', 'À prévoir'], ['tasks', 'Déclarations'], ['pilotage', 'Chiffre d’affaires & objectif'], ['archives', 'Archives']],
 }
 const navOf = tab => NAV.find(n => n[3].includes(tab))
@@ -393,6 +396,7 @@ export default function MiGestoria() {
       <GestoriaAgenda crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={next => { if (next === 'finance') openDossier('independent', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}
     {tab === 'livementor' && crmState.loadState === 'ready' && <GestoriaLivementor crm={crmState.crm} />}
+    {tab === 'instagram' && <GestoriaInstagram />}
     {tab === 'equipe' && crmState.loadState === 'ready' && <GestoriaEquipe crm={crmState.crm} entries={data.entries} saveCrm={crmState.save} canSave={!crmState.saving} />}
     {tab === 'accueil' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaAccueil entries={data.entries} crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
