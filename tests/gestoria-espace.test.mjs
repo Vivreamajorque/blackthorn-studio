@@ -90,6 +90,10 @@ test('espace client : devis visibles hors brouillons, brief, leçons, questions 
 
   r = await call({ method: 'POST', body: { t, projetId: projet.id, op: 'brief', reponses: { b1: 'Jeunes parents', bX: 'ignoré' } } })
   assert.equal(r.data.projets[0].brief[0].r, 'Jeunes parents')
+  await call({ method: 'POST', body: { t, projetId: projet.id, op: 'brief', reponses: { b1: 'Jeunes parents de Bruxelles' } } })
+  const vus = JSON.parse(blob.store.get(CRM_PATH).body).messages.items.filter(m => m.sujet.startsWith('A répondu au questionnaire'))
+  assert.equal(vus.length, 1, 'Amely est prévenue, sans doublon')
+  assert.match(vus[0].apercu, /Bruxelles/)
   r = await call({ method: 'POST', body: { t, projetId: projet.id, op: 'lecon', lecon: { titre: 'Le sommeil', objectif: 'Comprendre', statut: 'validee' } } })
   const lecons = r.data.projets[0].lecons
   assert.equal(lecons.length, 2); assert.equal(lecons[1].statut, 'brouillon', 'le client ne peut pas valider')

@@ -109,6 +109,14 @@ module.exports = async function handler(req, res) {
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) return res.status(403).end()
       const today = new Date().toISOString().slice(0, 10)
       const log = texte => { crm.journal = [{ date: new Date().toISOString(), texte: client.nom + ' ' + texte }, ...crm.journal].slice(0, 200) }
+      // Prévenir Amely dans Le QG (Messages, non lu). Une même clé remplace le message précédent au lieu d'en empiler.
+      const prevenir = (cle, sujet, apercu) => {
+        const msgs = crm.messages && typeof crm.messages === 'object' ? crm.messages : { items: [] }
+        const id = 'client:' + cle
+        const items = (msgs.items || []).filter(m => m.id !== id)
+        crm.messages = { ...msgs, items: [{ id, source: 'client', de: client.nom, sujet: String(sujet).slice(0, 200), apercu: String(apercu || '').slice(0, 600),
+          date: new Date(Date.now() + 3600e3).toISOString().slice(0, 16), lien: '', clientId: client.id, vu: false }, ...items].slice(0, 60) }
+      }
       const op = body.op || 'action'
       const projet = crm.projets.find(p => p.id === body.projetId && p.clientId === client.id && p.visibleClient)
       if (!projet && op !== 'accepter_devis') return res.status(403).json({ error: 'Projet introuvable' })
@@ -131,10 +139,21 @@ module.exports = async function handler(req, res) {
         action.fait = body.fait === true
         action.faitLe = action.fait ? today : ''
         log(`a ${action.fait ? 'terminé' : 'rouvert'} « ${action.label} »`)
+        const faites = projet.actions.filter(a => a.pour === 'client' && a.fait).length
+        const total = projet.actions.filter(a => a.pour === 'client').length
+        if (action.fait) prevenir('action-' + projet.id + '-' + today, 'A avancé dans son espace · ' + projet.nom,
+          'Dernière action faite : « ' + action.label + ' ». ' + faites + ' sur ' + total + ' de ses actions sont faites.')
       } else if (op === 'brief') {
         const rep = body.reponses && typeof body.reponses === 'object' ? body.reponses : {}
         projet.brief = projet.brief.map(b => typeof rep[b.id] === 'string' ? { ...b, r: rep[b.id] } : b)
         log('a mis à jour son brief')
+        const remplies = projet.brief.filter(b => String(b.r || '').trim())
+        // Questionnaire complet : l'action « Remplir le questionnaire » se coche toute seule.
+        if (projet.brief.length && remplies.length === projet.brief.length) projet.actions.forEach(a => {
+          if (a.pour === 'client' && !a.fait && /questionnaire/i.test(a.label)) { a.fait = true; a.faitLe = today }
+        })
+        prevenir('brief-' + projet.id + '-' + today, 'A répondu au questionnaire · ' + projet.nom,
+          remplies.length + ' réponse' + (remplies.length > 1 ? 's' : '') + ' sur ' + projet.brief.length + '. ' + remplies.slice(0, 2).map(b => b.q + ' → ' + String(b.r).slice(0, 140)).join(' · '))
       } else if (op === 'lecon') {
         const l = body.lecon && typeof body.lecon === 'object' ? body.lecon : {}
         const existing = l.id && projet.lecons.find(x => x.id === l.id)
@@ -144,6 +163,7 @@ module.exports = async function handler(req, res) {
           Object.assign(existing, fields)
         } else projet.lecons.push({ ...fields })
         log(`a ${existing ? 'modifié' : 'ajouté'} la leçon « ${String(l.titre || '').slice(0, 80)} »`)
+        prevenir('lecon-' + projet.id + '-' + today, (fields.statut === 'a_valider' ? 'Leçon à relire · ' : 'A travaillé une leçon · ') + projet.nom, '« ' + String(l.titre || '').slice(0, 120) + ' »')
       } else if (op === 'question') {
         const texte = String(body.texte || '').trim()
         if (!texte) return res.status(400).json({ error: 'Question vide' })

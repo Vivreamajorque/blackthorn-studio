@@ -74,6 +74,23 @@ export function useVersionedStore(path, emptyData) {
     return () => controller.abort()
   }, [request])
 
+  // En direct : toutes les 45 s (et au retour sur l'onglet), on regarde si quelque chose a changé
+  // (un client qui avance dans son espace, Alfred, un agent). Rien n'est rechargé pendant un enregistrement.
+  useEffect(() => {
+    if (path !== '/api/gestoria-crm') return
+    let stop = false
+    const check = () => {
+      if (stop || document.visibilityState !== 'visible' || pending.current) return
+      fetch(path, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(next => {
+        if (!next || stop || pending.current) return
+        setState(cur => cur && cur.revision === next.revision ? cur : next)
+      }).catch(() => {})
+    }
+    const timer = setInterval(check, 45000)
+    document.addEventListener('visibilitychange', check)
+    return () => { stop = true; clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [path])
+
   // Alfred (la bulle de discussion) a modifié le QG : on recharge en silence.
   useEffect(() => {
     if (path !== '/api/gestoria-crm') return
