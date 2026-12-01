@@ -26,7 +26,7 @@ function cleanInstagram(data) {
     if (list.length) jours[d] = list
   })
   const idees = (Array.isArray(data?.idees) ? data.idees : []).slice(0, 400).map(i => ({
-    id: text(i?.id, 40) || Math.random().toString(36).slice(2, 10), sujet: text(i?.sujet, 160), hook: text(i?.hook, 240),
+    id: text(i?.id, 40) || Math.random().toString(36).slice(2, 10), sujet: text(i?.sujet, 160), hook: text(i?.hook, 240), compte: text(i?.compte, 60) || 'Amely à Majorque',
   })).filter(i => i.sujet)
   return { jours, idees }
 }

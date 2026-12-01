@@ -47,3 +47,14 @@ main.mg-shell .ig-tabs button[aria-pressed="true"], main.mg-shell .ig-tabs butto
 .ig-ideas { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
 .ig-warn-text { color: #9a3d1c; }
 .ig-actions button:disabled { opacity: .5; }
+.ig-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #eef4f2; border-radius: 999px; padding: 4px; gap: 4px; }
+.ig-seg button { min-height: 40px; border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 600; color: #3d5552; padding: 0 8px; }
+main.mg-shell .ig-seg button[aria-pressed="true"] { background: #fff !important; color: #103c42 !important; box-shadow: 0 1px 4px rgba(16, 60, 66, .14); }
+.ig-comptes { background: #103c42; }
+.ig-comptes button { color: #cfe7e1; }
+main.mg-shell .ig-comptes button[aria-pressed="true"] { background: #A7DCCF !important; color: #103c42 !important; }
+.ig-picker { display: grid; gap: 8px; border: 1px solid #d9e6e3; border-radius: 12px; padding: 10px; background: #f6faf9; }
+.ig-picker input { font: inherit; font-size: 16px; min-height: 44px; border: 1px solid #d9e6e3; border-radius: 10px; padding: 0 10px; }
+.ig-picker-list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.ig-picker-list button { display: grid; gap: 2px; text-align: left; font: inherit; background: #fff; border: 1px solid #e3ece9; border-radius: 10px; padding: 10px; color: #14201e; }
+@media (max-width: 520px) { .ig-row { grid-template-columns: 1fr; } }
