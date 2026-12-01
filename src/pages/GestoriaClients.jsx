@@ -637,8 +637,12 @@ function ClientSummary({ client, crm, saveCrm, entries, invoices, projects, canS
 }
 
 // Une carte par projet : Aperçu (ce qui compte maintenant), Actions (moi / client), Construction (Atelier), Liens et notes.
-function ProjectCard({ p, client, canSave, toggle, onEdit, onShared, onInvoice, saveConstruction }) {
+function ProjectCard({ p, client, journal = [], canSave, toggle, onEdit, onShared, onInvoice, saveConstruction }) {
   const [vue, setVue] = useState('apercu')
+  const prenom = client.nom.split(' ')[0]
+  const reponses = (p.brief || []).filter(b => String(b.r || '').trim())
+  // Ce que le client a fait dans son espace, le plus récent d'abord (journal du QG).
+  const activite = journal.filter(j => String(j.texte).startsWith(client.nom + ' ') && !String(j.texte).startsWith(client.nom + ' :')).slice(0, 5)
   const today = todayInSpain()
   const k = p.construction
   const mine = p.actions.filter(a => a.pour === 'amely'), theirs = p.actions.filter(a => a.pour !== 'amely')
@@ -665,11 +669,15 @@ function ProjectCard({ p, client, canSave, toggle, onEdit, onShared, onInvoice, 
     </header>
     {p.actions.length > 0 && <div className="fc-bar" aria-hidden="true"><div style={{ width: Math.round(done / p.actions.length * 100) + '%' }} /></div>}
     <div className="fc-vues" role="tablist">
-      {[['apercu', 'Aperçu'], ['actions', 'Actions'], ...(k ? [['construction', 'Construction']] : []), ['liens', 'Liens et notes']].map(([v, l]) =>
+      {[['apercu', 'Aperçu'], ['actions', 'Actions'], ...(reponses.length ? [['reponses', 'Ses réponses (' + reponses.length + ')']] : []), ...(k ? [['construction', 'Construction']] : []), ['liens', 'Liens et notes']].map(([v, l]) =>
         <button key={v} role="tab" aria-selected={vue === v} onClick={() => setVue(v)}>{l}{v === 'construction' && etapeK ? ' •' : ''}</button>)}
     </div>
 
     {vue === 'apercu' && <div className="fc-grid">
+      {(activite.length > 0 || reponses.length > 0) && <div className="fc-box"><div className="mgc-between"><strong>Ce que {prenom} a fait</strong>
+        {reponses.length > 0 && <button className="fc-btn" onClick={() => setVue('reponses')}>Lire ses réponses ({reponses.length}/{p.brief.length})</button>}</div>
+        {activite.length > 0 ? <ul className="fc-list">{activite.map((j, n) => <li key={n}><small className="mgc-muted">{formatDate(j.date.slice(0, 10))} à {new Date(j.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}</small> {j.texte.slice(client.nom.length + 1)}</li>)}</ul>
+          : <span className="mgc-muted">Rien de nouveau dans son espace.</span>}</div>}
       {(questions > 0 || lecons > 0) && <div className="fc-box hot"><strong>{client.nom.split(' ')[0]} attend ta réponse</strong>
         <span>{[questions && questions + ' message' + (questions > 1 ? 's' : ''), lecons && lecons + ' leçon' + (lecons > 1 ? 's' : '') + ' à relire'].filter(Boolean).join(' · ')}</span>
         <button className="fc-btn fc-btn-main" onClick={onShared}>Répondre</button></div>}
@@ -688,6 +696,11 @@ function ProjectCard({ p, client, canSave, toggle, onEdit, onShared, onInvoice, 
     {vue === 'actions' && <div className="fc-cols">
       <div><h4>Mon côté</h4><Liste list={mine} vide="Rien de ton côté." /></div>
       <div><h4>Côté {client.nom.split(' ')[0]}</h4><Liste list={theirs} ro vide="Rien de son côté." /><p className="mgc-muted fc-note">C’est {client.nom.split(' ')[0]} qui coche ses actions dans son espace.</p></div>
+    </div>}
+
+    {vue === 'reponses' && <div className="fc-reponses">
+      <p className="mgc-muted">{reponses.length} réponse{reponses.length > 1 ? 's' : ''} sur {p.brief.length}, écrites par {prenom} dans son espace.</p>
+      <dl>{p.brief.map(b => <div key={b.id}><dt>{b.q}</dt><dd style={{ whiteSpace: 'pre-line' }}>{String(b.r || '').trim() || <span className="mgc-muted">Pas encore de réponse.</span>}</dd></div>)}</dl>
     </div>}
 
     {vue === 'construction' && k && <AtelierPanel project={p} canSave={canSave} saveConstruction={saveConstruction} defaultOpen />}
@@ -793,7 +806,7 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
 
     {tab === 'projets' && <>
       {projects.length === 0 && <p className="mg-empty">Pas encore de projet pour ce client.</p>}
-      {[...projects].sort((x, y) => Number(x.statut === 'livre') - Number(y.statut === 'livre')).map(p => <ProjectCard key={p.id} p={p} client={client} canSave={canSave} toggle={toggle}
+      {[...projects].sort((x, y) => Number(x.statut === 'livre') - Number(y.statut === 'livre')).map(p => <ProjectCard key={p.id} p={p} client={client} journal={crm.journal || []} canSave={canSave} toggle={toggle}
         onEdit={() => setEditProject(p)} onShared={() => setEditShared(p)} onInvoice={() => setInvoiceFor({ project: p })} saveConstruction={saveConstruction} />)}
       <button className="fc-add" disabled={!canSave} onClick={() => setEditProject({ clientId: client.id, nom: '', statut: 'a_demarrer', actions: [], documents: [] })}>+ Ajouter un projet</button>
     </>}

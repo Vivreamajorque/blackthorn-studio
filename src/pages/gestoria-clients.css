@@ -252,3 +252,8 @@ button.qga-mini:hover { text-decoration: underline; }
 .fc-facturer li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fc-facturer li span { flex: 1; min-width: 200px; }
 .fc-facturer li.retard span { color: #b4532a; font-weight: 600; }
+
+/* Réponses du client au questionnaire, en lecture */
+.fc-reponses dl { display: grid; gap: 14px; margin: 10px 0 0; }
+.fc-reponses dt { font-weight: 700; font-size: .9rem; color: #103c42; }
+.fc-reponses dd { margin: 4px 0 0; line-height: 1.5; font-size: .92rem; }
