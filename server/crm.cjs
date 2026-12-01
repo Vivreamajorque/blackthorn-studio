@@ -177,6 +177,8 @@ function cleanAlfred(a) {
     ecartes: map(a.ecartes, v => date(v)),
     // Priorités du jour cochées « C'est fait » dans l'encart d'Alfred.
     prioFaites: (Array.isArray(a.prioFaites) ? a.prioFaites : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le) })),
+    // « Repousser à demain » depuis l'encart D'abord : la priorité disparaît jusqu'à la date « au ».
+    prioReportees: (Array.isArray(a.prioReportees) ? a.prioReportees : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le), au: date(x.au) })),
   }
 }
 const AGENT_KEYS = ['alfred', 'courrier', 'clients', 'commercial', 'communication', 'compta', 'plateformes', 'atelier']

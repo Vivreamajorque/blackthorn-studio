@@ -380,9 +380,13 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const same = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (y.length > 8 && x.includes(y)) || (x.length > 8 && y.includes(x))) }
   const faits = [...(crm.taches || []).filter(t => t.fait).map(t => t.titre), ...crm.projets.flatMap(p => p.actions.filter(a => a.fait).map(a => a.label))]
   const prioFaites = (al.prioFaites || []).map(p => p.texte)
+  const reportees = (al.prioReportees || []).filter(p => p.au > today).map(p => p.texte)
   const estFait = t => faits.some(f => same(f, t)) || prioFaites.some(f => same(f, t))
+  const estReportee = t => reportees.some(f => same(f, t))
+  const libre = t => !estFait(t) && !estReportee(t)
   const prioFaite = !!al.priorite && estFait(al.priorite)
-  const priorite = prioFaite ? (urgent.find(i => !estFait(i.titre))?.titre || '') : (al.priorite || urgent.find(i => !estFait(i.titre))?.titre || '')
+  const suivante = urgent.find(i => libre(i.titre))?.titre || ''
+  const priorite = al.priorite && libre(al.priorite) ? al.priorite : suivante
 
   const [piece, setPiece] = useState(null)
   const [pieceErr, setPieceErr] = useState('')
@@ -424,6 +428,14 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
     const taches = prioItem && !prioItem.auto ? (d.taches || []).map(t => t.id === prioItem.id ? { ...t, fait: true, faitLe: today } : t) : d.taches
     return { ...d, alfred, taches }
   }, 'Bravo, c’est fait.')
+  // « Repousser à demain » : la priorité sort de l'encart jusqu'à demain ; une tâche à faire aujourd'hui passe à demain (rien n'est coché).
+  const prioReport = () => saveCrm(d => {
+    const a = d.alfred || {}
+    const demain = addDays(today, 1)
+    const alfred = { ...a, prioReportees: [...(a.prioReportees || []).filter(p => p.au > today), { texte: priorite, le: today, au: demain }].slice(-30) }
+    const taches = prioItem && !prioItem.auto ? (d.taches || []).map(t => t.id === prioItem.id && (!t.echeance || t.echeance <= today) ? { ...t, echeance: demain } : t) : d.taches
+    return { ...d, alfred, taches }
+  }, 'Repoussé à demain.')
   const nowHM = new Date().toTimeString().slice(0, 5)
   const weekItems = upcomingDays.flatMap(d => upcoming[d].map(x => ({ d, x })))
   const avant2027 = year < 2027
@@ -468,10 +480,11 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
         </form>
 
         {priorite && <section className={'j-dabord' + (prioFaite ? ' fait' : '')}>
-          <p className="j-label">{prioFaite ? 'Bravo. Et maintenant, d’abord' : 'D’abord'}</p>
+          <p className="j-label">{prioFaite ? 'Bravo. Et maintenant, d’abord' : al.priorite && estReportee(al.priorite) ? 'Repoussé à demain. Et maintenant, d’abord' : 'D’abord'}</p>
           <h2>{priorite}</h2>
           <div className="j-focus-act">
             <button className="j-btn-on" disabled={!canSave} onClick={prioDone}>C’est fait</button>
+            <button className="j-btn-ghost" disabled={!canSave} onClick={prioReport}>Repousser à demain</button>
             {prioItem?.facturer && <button className="j-btn-ghost" onClick={() => onGo('clients', prioItem.clientId, prioItem.facturer)}>Facturer maintenant</button>}
             {prioItem && !prioItem.facturer && (prioItem.go || prioItem.lien) && <button className="j-btn-ghost" onClick={() => prioItem.lien ? window.open(prioItem.lien, '_blank', 'noopener') : onGo(prioItem.go, prioItem.clientId)}>Y aller</button>}
           </div>

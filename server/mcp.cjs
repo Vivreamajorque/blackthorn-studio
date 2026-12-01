@@ -410,11 +410,12 @@ async function callTool(name, args, blob) {
       messages_non_lus: (crm.messages?.items || []).filter(x => !x.vu).map(x => ({ source: x.source, de: x.de, sujet: x.sujet, apercu: x.apercu || '', date: x.date })),
       equipe: Object.fromEntries(Object.entries(crm.agents || {}).map(([k, v]) => [k, { dernier_passage: v.majLe, resume: v.resume, attente: v.attente }])),
       canaux: Object.fromEntries(Object.entries(crm.canaux || {}).map(([k, v]) => [k, { statut: v.statut, lien: v.lien || '', action: v.action || '' }])),
+      repousse_a_demain_par_amely: (crm.alfred?.prioReportees || []).filter(p => p.au > d).map(p => p.texte + ' (revient le ' + p.au + ')'),
       taches_faites_aujourdhui: [...(crm.taches || []).filter(t => t.fait && t.faitLe === d).map(t => t.titre), ...(crm.alfred?.prioFaites || []).filter(p => p.le === d).map(p => p.texte)],
       chiffres: { facture_annee: euros(inv.filter(e => e.date.startsWith(d.slice(0, 4))).reduce((s, e) => s + base(e), 0)),
         a_encaisser: euros(inv.filter(e => e.payment !== 'paid').reduce((s, e) => s + e.amountCents, 0)) },
       agenda_7_jours: await agendaComplet(crm, data.entries, lm, d, to),
-      note: 'Les éléments auto:… viennent des factures, échéances, clients et messages. agenda_7_jours contient TOUS ses rendez-vous (Google Agenda, LiveMentor avec le nom de l’apprenant, rendez-vous du QG) : ne dis jamais qu’elle n’a aucun rendez-vous sans l’avoir regardé.',
+      note: 'Les éléments auto:… viennent des factures, échéances, clients et messages. agenda_7_jours contient TOUS ses rendez-vous (Google Agenda, LiveMentor avec le nom de l’apprenant, rendez-vous du QG) : ne dis jamais qu’elle n’a aucun rendez-vous sans l’avoir regardé. Ne remets pas en priorité du jour un élément de repousse_a_demain_par_amely avant sa date.',
     }
   }
   if (name === 'alfred_noter') {
