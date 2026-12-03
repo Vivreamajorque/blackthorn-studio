@@ -72,7 +72,8 @@
       "maxDuration": 60
     },
     "api/gestoria-instagram.js": {
-      "includeFiles": "server/instagram-data.json"
+      "includeFiles": "server/instagram-data.json",
+      "maxDuration": 60
     }
   }
 }

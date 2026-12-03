@@ -58,3 +58,13 @@ main.mg-shell .ig-comptes button[aria-pressed="true"] { background: #A7DCCF !imp
 .ig-picker-list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
 .ig-picker-list button { display: grid; gap: 2px; text-align: left; font: inherit; background: #fff; border: 1px solid #e3ece9; border-radius: 10px; padding: 10px; color: #14201e; }
 @media (max-width: 520px) { .ig-row { grid-template-columns: 1fr; } }
+.ig-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ig-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ig-kpis > div { background: #e7f3f0; border-radius: 12px; padding: 10px; display: grid; gap: 2px; text-align: center; }
+.ig-kpis strong { font-size: 20px; color: #103c42; }
+.ig-kpis span { font-size: 12px; color: #3d5552; }
+@media (max-width: 520px) { .ig-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ig-post { color: inherit; text-decoration: none; }
+.ig-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: #3d5552; }
+.ig-nums b { color: #14201e; }
+.ig-steps { display: grid; gap: 6px; }

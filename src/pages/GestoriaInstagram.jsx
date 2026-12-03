@@ -69,6 +69,36 @@ function useInstagram() {
   return { st, load, save, saving, msg }
 }
 
+// Statistiques lues sur Instagram (comptes reliés). Lecture seule.
+function useIgStats() {
+  const [st, setSt] = useState({ load: 'loading' })
+  const charger = (actualiser = false, compte = null) => {
+    setSt(x => ({ ...x, load: x.data ? 'refresh' : 'loading' }))
+    const q = new URLSearchParams({ action: 'stats', ...(actualiser && { actualiser: '1' }), ...(compte && { compte }) })
+    return fetch('/api/gestoria-instagram?' + q, { cache: 'no-store' }).then(async r => {
+      if (r.status === 401) window.dispatchEvent(new Event('gestoria-auth-expired'))
+      if (!r.ok) throw new Error()
+      setSt({ load: 'ready', data: await r.json() })
+    }).catch(() => setSt(x => ({ ...x, load: 'error' })))
+  }
+  useEffect(() => { charger() }, [])
+  const envoyer = async (action, body) => {
+    const r = await fetch('/api/gestoria-instagram?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (r.status === 401) window.dispatchEvent(new Event('gestoria-auth-expired'))
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || 'Action impossible. Réessaie.')
+    return j
+  }
+  return { st, charger, envoyer }
+}
+
+const quand = d => d ? new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+const fmt = n => n === null || n === undefined ? '—' : Number(n).toLocaleString('fr-FR')
+const scoreIg = m => m.vues ? Math.round(((m.partages || 0) + (m.enregistrements || 0)) / m.vues * 1000) : null
+const titreIg = m => (m.legende || '').split('\n')[0].slice(0, 90) || 'Publication sans légende'
+// Chiffres Instagram -> cases de la grille (vues, partages, enregistrements, likes, commentaires).
+const versCase = m => ({ vues: m.vues, partages: m.partages, enregistrements: m.enregistrements, likes: m.likes, commentaires: m.commentaires })
+
 function CopyButton({ text, label = 'Copier la légende' }) {
   const [ok, setOk] = useState(false)
   return <button type="button" className="sec" onClick={() => {
@@ -102,6 +132,24 @@ function IdeaPicker({ idees, onPick }) {
   </div>
 }
 
+function IgPicker({ compte, onPick }) {
+  const { st } = useIgStats()
+  const [open, setOpen] = useState(false)
+  const c = st.data?.connexion?.[compte]
+  const medias = st.data?.stats?.[compte]?.medias || []
+  if (st.load === 'loading' || !c?.relie || !medias.length) return null
+  if (!open) return <div className="ig-actions"><button type="button" className="sec" onClick={() => setOpen(true)}>Remplir avec les chiffres d’Instagram</button></div>
+  return <div className="ig-picker">
+    <p className="ig-meta" style={{ margin: 0 }}>Choisis la publication qui correspond à cette case. Les chiffres vont dans « 24 h » si elle a moins de 2 jours, sinon dans « 72 h ».</p>
+    <div className="ig-picker-list">
+      {medias.map(m => <button type="button" key={m.id} onClick={() => { onPick(m); setOpen(false) }}>
+        <strong>{titreIg(m)}</strong><span className="ig-meta">{quand(m.date)} · {m.type} · {fmt(m.vues)} vues</span>
+      </button>)}
+    </div>
+    <button type="button" className="ig-link" onClick={() => setOpen(false)}>Fermer</button>
+  </div>
+}
+
 function SlotEditor({ slot, index, lib, idees, autresSujets, onSave, onCancel, onDelete, saving }) {
   const [s, setS] = useState(slot)
   const set = patch => setS(x => ({ ...x, ...patch }))
@@ -129,6 +177,10 @@ function SlotEditor({ slot, index, lib, idees, autresSujets, onSave, onCancel, o
         <CopyButton text={reel.legende + '\n\n' + reel.hashtags} />
       </div>
     </div>}
+    <IgPicker compte={s.compte} onPick={m => {
+      const age = Date.now() - new Date(m.date).getTime()
+      set(age < 48 * 3600e3 ? { s24: versCase(m) } : { s72: versCase(m) })
+    }} />
     <StatInputs label="Statistiques à 24 h" value={s.s24} onChange={v => set({ s24: v })} />
     <StatInputs label="Statistiques à 72 h" value={s.s72} onChange={v => set({ s72: v })} />
     <label className="ig-field"><span>Note</span><textarea rows="3" value={s.note} onChange={e => set({ note: e.target.value })} /></label>
@@ -195,11 +247,70 @@ function Aujourdhui({ data, lib, compte, save, saving }) {
   </section>
 }
 
+function StatsInstagram({ compte }) {
+  const { st, charger } = useIgStats()
+  const [tri, setTri] = useState('recent')
+  if (st.load === 'loading') return <section className="mg-panel"><p role="status" style={{ margin: 0 }}>Lecture des statistiques Instagram…</p></section>
+  if (st.load === 'error' && !st.data) return <section className="mg-panel" role="alert"><p style={{ margin: 0 }}>Les statistiques Instagram n’ont pas pu être chargées.</p><div className="ig-actions"><button type="button" onClick={() => charger()}>Réessayer</button></div></section>
+  const c = st.data.connexion[compte]
+  const s = st.data.stats[compte]
+  if (!c?.relie) return <section className="mg-panel ig-wrap">
+    <p className="mg-section-label" style={{ margin: 0 }}>Statistiques Instagram</p>
+    <p style={{ margin: 0 }}><span className="ig-chip warn">{compte} n’est pas encore relié</span></p>
+    <p className="ig-meta" style={{ margin: 0 }}>Relie le compte dans Repères › Connexion Instagram : les vues, partages et enregistrements de chaque publication arriveront ici tout seuls.</p>
+  </section>
+  const medias = [...(s?.medias || [])].map(m => ({ ...m, score: scoreIg(m) }))
+  if (tri === 'score') medias.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.vues || 0) - (a.vues || 0))
+  const reels = (s?.medias || []).filter(m => m.vues)
+  const moy = k => reels.length ? Math.round(reels.reduce((t, m) => t + (m[k] || 0), 0) / reels.length) : null
+  return <section className="mg-panel ig-wrap">
+    <div className="ig-head">
+      <p className="mg-section-label" style={{ margin: 0 }}>Statistiques Instagram · @{c.username}</p>
+      <button type="button" className="ig-link" disabled={st.load === 'refresh'} onClick={() => charger(true, compte)}>{st.load === 'refresh' ? 'Actualisation…' : 'Actualiser'}</button>
+    </div>
+    {s?.erreur && <p className="ig-chip warn" role="alert" style={{ whiteSpace: 'normal' }}>{s.erreur}</p>}
+    {s?.profil && <div className="ig-kpis">
+      <div><strong>{fmt(s.profil.abonnes)}</strong><span>abonnés</span></div>
+      <div><strong>{fmt(s.profil.publications)}</strong><span>publications</span></div>
+      <div><strong>{fmt(moy('vues'))}</strong><span>vues en moyenne</span></div>
+      <div><strong>{fmt(moy('partages'))}</strong><span>partages en moyenne</span></div>
+    </div>}
+    {s?.maj && <p className="ig-meta" style={{ margin: 0 }}>Mis à jour le {quand(s.maj)} · les {medias.length} dernières publications · lecture seule</p>}
+    {medias.length > 0 && <div className="ig-seg" role="group" aria-label="Trier">
+      {[['recent', 'Les plus récentes'], ['score', 'Les plus partagées']].map(([id, l]) => <button key={id} type="button" aria-pressed={tri === id} onClick={() => setTri(id)}>{l}</button>)}
+    </div>}
+    <div className="ig-week">
+      {medias.map(m => <a key={m.id} className="ig-day ig-post" href={m.lien} target="_blank" rel="noreferrer">
+        {m.image ? <img src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="ph" />}
+        <span style={{ display: 'grid', gap: 4 }}>
+          <strong>{titreIg(m)}</strong>
+          <span className="ig-meta">{quand(m.date)} · {m.type}</span>
+          <span className="ig-nums">
+            <span><b>{fmt(m.vues)}</b> vues</span><span><b>{fmt(m.portee)}</b> comptes touchés</span>
+            <span><b>{fmt(m.partages)}</b> partages</span><span><b>{fmt(m.enregistrements)}</b> enreg.</span>
+            <span><b>{fmt(m.likes)}</b> likes</span><span><b>{fmt(m.commentaires)}</b> comm.</span>
+          </span>
+          {m.score !== null && <span><span className="ig-chip">score {m.score}</span></span>}
+        </span>
+      </a>)}
+    </div>
+    <p className="ig-meta" style={{ margin: 0 }}>Score = (partages + enregistrements) pour 1 000 vues. Les réels publiés en « Essai » peuvent ne pas apparaître ici tant qu’ils ne sont pas partagés à tous : pour eux, utilise « Remplir avec les chiffres d’Instagram » dans la case, ou note-les à la main.</p>
+  </section>
+}
+
 function Resultats({ data, compte }) {
+  return <div className="ig-wrap">
+    <StatsInstagram compte={compte} />
+    <ResultatsTests data={data} compte={compte} />
+  </div>
+}
+
+function ResultatsTests({ data, compte }) {
   const all = Object.entries(data.jours).flatMap(([d, list]) => list.filter(s => s.compte === compte).map(s => ({ ...s, jour: d, m: mesure(s) }))).filter(s => s.m)
   all.sort((a, b) => b.m.score - a.m.score || b.m.vues - a.m.vues)
-  if (!all.length) return <section className="mg-panel"><p style={{ margin: 0 }}>Pas encore de chiffres pour {compte}. Dès que tu notes les vues d’un réel d’essai, il apparaît ici, classé.</p></section>
+  if (!all.length) return <section className="mg-panel"><p className="mg-section-label" style={{ marginTop: 0 }}>Classement des réels d’essai</p><p style={{ margin: 0 }}>Pas encore de chiffres dans tes cases du jour. Dès qu’une case a ses vues (à la main ou depuis Instagram), elle apparaît ici, classée.</p></section>
   return <section className="mg-panel ig-wrap">
+    <p className="mg-section-label" style={{ margin: 0 }}>Classement des réels d’essai</p>
     <p className="ig-meta" style={{ margin: 0 }}>Score = (partages + enregistrements) pour 1 000 vues : les signes qu’un sujet intéresse vraiment des inconnus.</p>
     <ol className="ig-rank">
       {all.map((s, i) => <li key={s.id} className={i < 3 ? 'top' : ''}>
@@ -305,8 +416,8 @@ function ReelDetail({ reel }) {
     <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
       <h3 style={{ margin: 0 }}>{reel.titre}</h3>
       <div><span className="ig-chip">{OBJ[reel.objectif] || reel.objectif}</span><span className={'ig-chip' + (reel.statut === 'prêt' ? '' : ' warn')}>{reel.statut}</span></div>
-      <div className="ig-caption">{text}</div>
-      <div className="ig-actions"><a href={reel.drive} target="_blank" rel="noreferrer">Ouvrir la vidéo</a><CopyButton text={text} /></div>
+      {reel.legende ? <div className="ig-caption">{text}</div> : <p className="ig-meta" style={{ margin: 0 }}>Légende pas encore enregistrée dans le QG. Demande-la à Claude avec le nom du réel : « {reel.id} ».</p>}
+      <div className="ig-actions"><a href={reel.drive} target="_blank" rel="noreferrer">Ouvrir la vidéo</a>{reel.legende && <CopyButton text={text} />}</div>
     </div>
   </div>
 }
@@ -340,20 +451,60 @@ function Reperes({ lib, compte }) {
     </div>
     <section className="mg-panel ig-wrap"><p className="mg-section-label" style={{ margin: 0 }}>Carrousels</p>
       <div className="ig-actions"><a href={lib.liens.atelier} target="_blank" rel="noreferrer">Ouvrir le générateur de carrousels</a></div></section>
-    <Connexion />
+    <Connexion compte={compte} />
   </div>
 }
 
-function Connexion() {
-  return <section className="mg-panel ig-wrap">
-    <p className="mg-section-label">Connexion Instagram</p>
-    <p style={{ margin: 0 }}><span className="ig-chip warn">Pas encore reliée</span></p>
-    <p style={{ margin: 0 }}>Une fois reliée, l’onglet récupérera chaque jour les statistiques de tes réels (vues, partages, enregistrements…) : plus besoin de les noter à la main.</p>
+function Connexion({ compte }) {
+  const { st, charger, envoyer } = useIgStats()
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [guide, setGuide] = useState(false)
+  const c = st.data?.connexion?.[compte]
+  const relier = async () => {
+    setBusy(true); setMsg(null)
+    try { await envoyer('connecter', { compte, token }); setToken(''); setMsg({ text: 'Compte relié. Les statistiques arrivent dans Résultats.' }); await charger(true, compte) }
+    catch (e) { setMsg({ error: true, text: e.message }) }
+    finally { setBusy(false) }
+  }
+  const couper = async () => {
+    if (!window.confirm('Couper le lien entre le QG et ' + compte + ' ? Les statistiques ne seront plus mises à jour.')) return
+    setBusy(true); setMsg(null)
+    try { await envoyer('deconnecter', { compte }); setMsg({ text: 'Lien coupé.' }); await charger() }
+    catch (e) { setMsg({ error: true, text: e.message }) }
+    finally { setBusy(false) }
+  }
+  return <section className="mg-panel ig-wrap" id="connexion-instagram">
+    <p className="mg-section-label" style={{ margin: 0 }}>Connexion Instagram · {compte}</p>
+    {st.load === 'loading' ? <p role="status" style={{ margin: 0 }}>Vérification…</p>
+      : c?.relie ? <>
+        <p style={{ margin: 0 }}><span className="ig-chip">Relié à @{c.username}</span></p>
+        <p className="ig-meta" style={{ margin: 0 }}>Relié le {quand(c.connecteLe)}. La clé est prolongée automatiquement chaque semaine (valable au moins jusqu’au {new Date(c.valableJusquau + 'T12:00:00').toLocaleDateString('fr-FR')}).</p>
+        <div className="ig-actions"><button type="button" className="sec" disabled={busy} onClick={couper}>Couper le lien</button></div>
+      </> : <>
+        <p style={{ margin: 0 }}><span className="ig-chip warn">Pas encore relié</span></p>
+        <p style={{ margin: 0 }}>Une fois relié, Résultats affiche tout seul les vues, comptes touchés, partages, enregistrements, likes et commentaires de chaque publication, et ton nombre d’abonnés.</p>
+        <label className="ig-field"><span>Clé d’accès Instagram (à coller)</span>
+          <textarea rows="3" value={token} onChange={e => setToken(e.target.value)} placeholder="IGAA…" autoComplete="off" spellCheck="false" /></label>
+        <div className="ig-actions"><button type="button" disabled={busy || token.trim().length < 40} onClick={relier}>{busy ? 'Vérification…' : 'Relier ' + compte}</button></div>
+      </>}
+    {msg && <p className={'ig-chip' + (msg.error ? ' warn' : '')} role={msg.error ? 'alert' : 'status'} style={{ whiteSpace: 'normal' }}>{msg.text}</p>}
     <ul className="ig-list">
       <li>Lecture seule : rien n’est publié, commenté ni modifié.</li>
-      <li>Tu peux couper le lien à tout moment dans les réglages d’Instagram.</li>
-      <li>À faire ensemble depuis ton ordinateur (environ 15 minutes).</li>
+      <li>La clé reste dans le coffre du QG : elle n’est jamais réaffichée.</li>
+      <li>Tu peux couper le lien ici, ou dans Instagram › Paramètres › Sites web et apps.</li>
     </ul>
+    <button type="button" className="ig-link" onClick={() => setGuide(g => !g)}>{guide ? 'Masquer les étapes' : 'Comment obtenir la clé (une seule fois, sur ordinateur)'}</button>
+    {guide && <ol className="ig-list ig-steps">
+      <li>Dans Instagram : le compte doit être <strong>professionnel</strong> (Créateur ou Entreprise) et <strong>public</strong>. Paramètres › Type de compte et outils.</li>
+      <li>Va sur <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com/apps</a>, connecte-toi avec Facebook, puis « Créer une app ».</li>
+      <li>Cas d’utilisation : « Gérer les messages et le contenu sur Instagram ». Nom : « Le QG ». Inutile de la publier.</li>
+      <li>Dans le cas d’utilisation, ouvre « Autorisations » et ajoute <strong>instagram_business_manage_insights</strong> (c’est elle qui donne accès aux statistiques).</li>
+      <li>Ouvre « Configuration de l’API avec la connexion Instagram » › section « Générer des tokens d’accès » › « Ajouter un compte » : connecte-toi avec {compte} et accepte.</li>
+      <li>Clique sur « Générer le token » à côté du compte, copie-le en entier, colle-le ci-dessus et clique sur « Relier ».</li>
+      <li>Pour l’autre compte : choisis-le en haut de l’onglet, puis refais les étapes 5 et 6 dans la même app.</li>
+    </ol>}
   </section>
 }
 
