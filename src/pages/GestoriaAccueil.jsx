@@ -266,59 +266,100 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
   const [edit, setEdit] = useState(false)
   const blocs = crm.organisation?.blocs || []
   const jour = new Date(today + 'T12:00:00Z').getUTCDay()
-  // Les blocs posés dans Google Agenda passent en premier ; sinon, la semaine type.
+  // Les blocs posés à la main dans le QG passent en premier (ceux du jour précis, puis la semaine type) ;
+  // les blocs de Google Agenda ne servent que les jours sans bloc à la main.
   const google = blocsDeLAgenda(todayEvents)
-  const duJour = (google.length ? google : blocs.filter(b => b.jours.includes(jour))).sort((a, b) => a.debut.localeCompare(b.debut))
-  const piliersDuJour = new Set(duJour.map(b => b.pilier))
-  const sansBloc = sessions.filter(x => !piliersDuJour.has(pilierDe(x)))
+  const mains = blocs.filter(b => b.date ? b.date === today : b.jours.includes(jour))
+  const duJour = (mains.length ? mains : google).sort((a, b) => a.debut.localeCompare(b.debut))
+  // Un bloc lié à un client ne prend que la session de ce client.
+  const dansBloc = (b, x) => b.clientId ? x.k === 'c:' + b.clientId : pilierDe(x) === b.pilier && !duJour.some(o => o.clientId && x.k === 'c:' + o.clientId)
+  const sansBloc = sessions.filter(x => !duJour.some(b => dansBloc(b, x)))
+  const cocher = (b, a) => saveCrm(d => ({ ...d, organisation: { ...d.organisation, blocs: (d.organisation?.blocs || []).map(y => y.id !== b.id ? y : { ...y, actions: y.actions.map(z => z.id === a.id ? { ...z, fait: !z.fait } : z) }) } }))
+  const minutesBloc = b => (Number(b.fin.slice(0, 2)) * 60 + Number(b.fin.slice(3, 5))) - (Number(b.debut.slice(0, 2)) * 60 + Number(b.debut.slice(3, 5)))
+  const nomClient = id => (crm.clients || []).find(c => c.id === id)?.nom || ''
   const rdv = todayEvents.filter(e => !e.allDay && !google.some(g => g.id === 'g-' + e.id))
   return <>
     <div className="j-section-head"><h2>Ma journée</h2>
-      <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Ma semaine type' : 'Définir une semaine type'}</button></small></div>
+      <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Mes blocs' : 'Poser mes blocs'}</button></small></div>
     {blocs.length === 0 && !google.length ? <div className="bl-vide">
-      <p>Pose tes blocs dans Google Agenda : un événement qui s’appelle « Clients », « Compta », « Développer », « Communication » ou « Perso ». Ou fixe ici une semaine type. Chaque jour, Alfred met dedans ce qui t’attend.</p>
+      <p>Pose ici tes blocs de travail : l’heure, le pilier, le client et les actions à mener avec leur temps estimé. Chaque jour, Alfred met dedans ce qui t’attend.</p>
       <button className="j-btn-on" disabled={!canSave} onClick={() => setEdit(true)}>Définir mes blocs</button>
     </div> : duJour.length === 0 ? <p className="se-vide">Pas de bloc de travail aujourd’hui. Profite.</p> :
       <ol className="bl-list">{duJour.map(b => {
-        const dedans = sessions.filter(x => pilierDe(x) === b.pilier)
+        const dedans = sessions.filter(x => dansBloc(b, x))
         const pendant = rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut)
+        const actions = b.actions || []
+        const estime = actions.filter(a => !a.fait).reduce((t, a) => t + (a.minutes || 0), 0)
+        const dispo = minutesBloc(b)
         return <li key={b.id} className={'bl bl-' + b.pilier}>
-          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}</strong>{b.google && <small className="bl-g">depuis ton agenda</small>}</div>
+          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}{b.clientId && nomClient(b.clientId) ? ' · ' + nomClient(b.clientId) : ''}</strong>{b.google && <small className="bl-g">depuis ton agenda</small>}</div>
           {pendant.map(e => <p key={e.id} className="bl-rdv">{e.start.slice(11, 16)} · {e.title}</p>)}
+          {actions.length > 0 && <>
+            <ul className="bl-actions">{actions.map(a => <li key={a.id} className={a.fait ? 'fait' : ''}>
+              <label><input type="checkbox" checked={a.fait} disabled={!canSave} onChange={() => cocher(b, a)} /> {a.texte}</label>
+              {a.minutes > 0 && <small>{duree(a.minutes).replace('~', '')}</small>}</li>)}</ul>
+            {estime > 0 && <p className={'bl-estime' + (estime > dispo ? ' trop' : '')}>Temps estimé : {duree(estime).replace('~', '')} sur {duree(dispo).replace('~', '')}{estime > dispo ? ' · ça déborde, garde l’essentiel' : ''}</p>}
+          </>}
           {dedans.length ? <Sessions sessions={dedans} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
-            : <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
+            : !actions.length && <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
         </li>
       })}</ol>}
     {blocs.length > 0 && sansBloc.length > 0 && <details className="bl-sans"><summary>Sans bloc aujourd’hui ({sansBloc.map(x => x.nom).join(', ')})</summary>
       <Sessions sessions={sansBloc} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} /></details>}
-    {edit && <BlocsEditor blocs={blocs} canSave={canSave} onClose={() => setEdit(false)}
+    {edit && <BlocsEditor blocs={blocs} clients={(crm.clients || []).filter(c => c.statut !== 'archive')} today={today} canSave={canSave} onClose={() => setEdit(false)}
       onSave={liste => saveCrm(d => ({ ...d, organisation: { ...d.organisation, blocs: liste } }), 'Tes blocs sont enregistrés.').then(ok => ok && setEdit(false))} />}
   </>
 }
 
-function BlocsEditor({ blocs, canSave, onClose, onSave }) {
-  const [liste, setListe] = useState(() => blocs.length ? blocs : [])
+function BlocsEditor({ blocs, clients, today, canSave, onClose, onSave }) {
+  // Les blocs d'un jour passé ne sont plus montrés (ils sont retirés à l'enregistrement).
+  const [liste, setListe] = useState(() => blocs.filter(b => !b.date || b.date >= today).map(b => ({ ...b, actions: b.actions || [] })))
   const upd = (i, k, v) => setListe(l => l.map((b, j) => j === i ? { ...b, [k]: v } : b))
   const toggleJour = (i, j) => setListe(l => l.map((b, n) => n !== i ? b : { ...b, jours: b.jours.includes(j) ? b.jours.filter(x => x !== j) : [...b.jours, j] }))
-  const erreurs = liste.map(b => !b.jours.length ? 'Choisis au moins un jour.' : !(b.debut < b.fin) ? 'L’heure de fin doit être après le début.' : '')
+  const updAction = (i, k, key, v) => setListe(l => l.map((b, n) => n !== i ? b : { ...b, actions: b.actions.map((a, m) => m === k ? { ...a, [key]: v } : a) }))
+  const minutes = b => (Number(b.fin.slice(0, 2)) * 60 + Number(b.fin.slice(3, 5))) - (Number(b.debut.slice(0, 2)) * 60 + Number(b.debut.slice(3, 5)))
+  const erreurs = liste.map(b => !b.date && !b.jours.length ? 'Choisis au moins un jour, ou une date.' : !(b.debut < b.fin) ? 'L’heure de fin doit être après le début.' : '')
+  const nouveau = date => ({ id: uid('blc'), jours: date ? [] : [1, 2, 3, 4, 5], date: date || '', debut: '09:00', fin: '10:00', pilier: 'clients', clientId: '', actions: [] })
   useEffect(() => { const k = e => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   return <div className="cx-veil" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
     <section className="cx-panel bl-edit" role="dialog" aria-modal="true" aria-label="Mes blocs de travail">
-      <header><h2>Ma semaine type<small>Utilisée les jours où ton agenda Google n’a pas de bloc. Un événement « Clients », « Compta », « Développer », « Communication » ou « Perso » dans Google Agenda passe toujours en premier.</small></h2>
+      <header><h2>Mes blocs de travail<small>Un bloc revient chaque semaine les jours cochés, ou une seule fois à une date. Ajoute le client et les actions à mener avec leur temps estimé.</small></h2>
         <button className="cx-close" onClick={onClose} aria-label="Fermer">×</button></header>
       {liste.length === 0 && <p>Pars de zéro, ou d’une proposition calée sur ton rythme (9 h – 13 h 30 puis 16 h – 19 h), que tu ajustes ensuite.
-        <button className="mgc-link" onClick={() => setListe(PROPOSITION.map(b => ({ ...b, id: uid('blc') })))}> Partir de la proposition</button></p>}
-      <ul className="bl-rows">{liste.map((b, i) => <li key={b.id}>
-        <div className="bl-jours" role="group" aria-label="Jours">{JOURS_ORDRE.map(j => <button key={j} type="button" aria-pressed={b.jours.includes(j)} className={b.jours.includes(j) ? 'on' : ''} onClick={() => toggleJour(i, j)}>{JOURS_COURTS[j]}</button>)}</div>
-        <label className="j-sr" htmlFor={'bd' + i}>Début</label><input id={'bd' + i} type="time" step="900" value={b.debut} onChange={e => upd(i, 'debut', e.target.value)} />
-        <span aria-hidden="true">→</span>
-        <label className="j-sr" htmlFor={'bf' + i}>Fin</label><input id={'bf' + i} type="time" step="900" value={b.fin} onChange={e => upd(i, 'fin', e.target.value)} />
-        <label className="j-sr" htmlFor={'bp' + i}>Pilier</label><select id={'bp' + i} value={b.pilier} onChange={e => upd(i, 'pilier', e.target.value)}>{Object.entries(PILIER_NOM).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <button type="button" className="bl-del" onClick={() => setListe(l => l.filter((_, j) => j !== i))} aria-label="Retirer ce bloc">×</button>
+        <button className="mgc-link" onClick={() => setListe(PROPOSITION.map(b => ({ ...b, id: uid('blc'), date: '', clientId: '', actions: [] })))}> Partir de la proposition</button></p>}
+      <ul className="bl-rows">{liste.map((b, i) => {
+        const estime = b.actions.reduce((t, a) => t + (Number(a.minutes) || 0), 0)
+        return <li key={b.id}>
+        <div className="bl-ligne">
+          <select aria-label="Quand" value={b.date ? 'date' : 'semaine'} onChange={e => setListe(l => l.map((x, j) => j !== i ? x : e.target.value === 'date' ? { ...x, date: today, jours: [] } : { ...x, date: '', jours: [1, 2, 3, 4, 5] }))}>
+            <option value="semaine">Chaque semaine</option><option value="date">Un seul jour</option></select>
+          {b.date ? <input type="date" aria-label="Date" min={today} value={b.date} onChange={e => upd(i, 'date', e.target.value)} />
+            : <div className="bl-jours" role="group" aria-label="Jours">{JOURS_ORDRE.map(j => <button key={j} type="button" aria-pressed={b.jours.includes(j)} className={b.jours.includes(j) ? 'on' : ''} onClick={() => toggleJour(i, j)}>{JOURS_COURTS[j]}</button>)}</div>}
+          <button type="button" className="bl-del" onClick={() => setListe(l => l.filter((_, j) => j !== i))} aria-label="Retirer ce bloc">×</button>
+        </div>
+        <div className="bl-ligne">
+          <label className="j-sr" htmlFor={'bd' + i}>Début</label><input id={'bd' + i} type="time" step="900" value={b.debut} onChange={e => upd(i, 'debut', e.target.value)} />
+          <span aria-hidden="true">→</span>
+          <label className="j-sr" htmlFor={'bf' + i}>Fin</label><input id={'bf' + i} type="time" step="900" value={b.fin} onChange={e => upd(i, 'fin', e.target.value)} />
+          <label className="j-sr" htmlFor={'bp' + i}>Pilier</label><select id={'bp' + i} value={b.pilier} onChange={e => setListe(l => l.map((x, j) => j !== i ? x : { ...x, pilier: e.target.value, clientId: e.target.value === 'clients' ? x.clientId : '' }))}>{Object.entries(PILIER_NOM).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          {b.pilier === 'clients' && <><label className="j-sr" htmlFor={'bc' + i}>Client</label><select id={'bc' + i} value={b.clientId || ''} onChange={e => upd(i, 'clientId', e.target.value)}>
+            <option value="">Tous les clients</option>{clients.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></>}
+        </div>
+        <div className="bl-acts-edit">
+          {b.actions.map((a, k) => <div key={a.id} className="bl-ligne">
+            <input className="bl-act-txt" aria-label="Action à mener" placeholder="Action à mener" value={a.texte} onChange={e => updAction(i, k, 'texte', e.target.value)} />
+            <select aria-label="Temps estimé" value={a.minutes || 0} onChange={e => updAction(i, k, 'minutes', Number(e.target.value))}>
+              {[0, 15, 30, 45, 60, 90, 120, 180].map(n => <option key={n} value={n}>{n ? duree(n).replace('~', '') : 'Temps ?'}</option>)}</select>
+            <button type="button" className="bl-del" onClick={() => setListe(l => l.map((x, j) => j !== i ? x : { ...x, actions: x.actions.filter((_, m) => m !== k) }))} aria-label="Retirer cette action">×</button>
+          </div>)}
+          <button type="button" className="mgc-link" onClick={() => setListe(l => l.map((x, j) => j !== i ? x : { ...x, actions: [...x.actions, { id: uid('bla'), texte: '', minutes: 30, fait: false }] }))}>+ Action à mener</button>
+          {estime > 0 && <small className={'bl-estime' + (estime > minutes(b) ? ' trop' : '')}>Temps estimé : {duree(estime).replace('~', '')} sur {minutes(b) > 0 ? duree(minutes(b)).replace('~', '') : '?'}</small>}
+        </div>
         {erreurs[i] && <small className="j-piece-err">{erreurs[i]}</small>}
-      </li>)}</ul>
-      <button type="button" className="mgc-link" onClick={() => setListe(l => [...l, { id: uid('blc'), jours: [1, 2, 3, 4, 5], debut: '09:00', fin: '10:00', pilier: 'clients' }])}>+ Ajouter un bloc</button>
-      <div className="bl-foot"><button className="j-btn-on" disabled={!canSave || erreurs.some(Boolean)} onClick={() => onSave(liste)}>Enregistrer mes blocs</button></div>
+      </li>})}</ul>
+      <button type="button" className="mgc-link" onClick={() => setListe(l => [...l, nouveau(today)])}>+ Bloc pour un jour précis</button>
+      {' · '}<button type="button" className="mgc-link" onClick={() => setListe(l => [...l, nouveau('')])}>+ Bloc chaque semaine</button>
+      <div className="bl-foot"><button className="j-btn-on" disabled={!canSave || erreurs.some(Boolean)} onClick={() => onSave(liste.map(b => ({ ...b, actions: b.actions.filter(a => a.texte.trim()) })))}>Enregistrer mes blocs</button></div>
     </section>
   </div>
 }

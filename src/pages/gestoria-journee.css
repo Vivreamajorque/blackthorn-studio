@@ -298,3 +298,16 @@ details[open] .eq-chev { transform: rotate(90deg); }
 
 .j .j-prepa { display: inline-block; margin-top: 4px; font: inherit; font-size: .75rem; padding: 2px 9px; border-radius: 999px; border: 1px solid #c9d6d3; background: #fff; color: #103c42; cursor: pointer; }
 .j .j-prepa:hover { background: #eef4f2; }
+
+/* Blocs posés à la main : client, actions à mener et temps estimé. */
+.bl-rows li { flex-direction: column; align-items: stretch; }
+.bl-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bl-rows input[type=date], .bl-act-txt { font: inherit; padding: 6px 8px; border: 1px solid var(--ligne); border-radius: 8px; }
+.bl-act-txt { flex: 1; min-width: 160px; }
+.bl-acts-edit { display: grid; gap: 6px; padding-left: 4px; }
+.bl-estime { font-size: .85rem; color: var(--gris); margin: 4px 0 8px; }
+.bl-estime.trop { color: #b5651d; font-weight: 600; }
+.bl-actions { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 4px; }
+.bl-actions li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.bl-actions li.fait label { text-decoration: line-through; color: var(--gris); }
+.bl-actions small { color: var(--gris); white-space: nowrap; }

@@ -264,7 +264,11 @@ function cleanOrganisation(o) {
   return { blocs: (Array.isArray(o?.blocs) ? o.blocs : []).slice(0, 60).map(b => ({
     id: id(b?.id) || newId('blc'), jours: [...new Set((Array.isArray(b?.jours) ? b.jours : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort(),
     debut: hm(b?.debut), fin: hm(b?.fin), pilier: oneOf(b?.pilier, PILIERS, 'clients'),
-  })).filter(b => b.jours.length && b.debut && b.fin && b.debut < b.fin) }
+    // Bloc d'un jour précis (sinon : chaque semaine, les jours cochés), client de la session et actions à mener avec leur temps estimé.
+    date: date(b?.date), clientId: id(b?.clientId) || '',
+    actions: (Array.isArray(b?.actions) ? b.actions : []).filter(a => a && str(a.texte).trim()).slice(0, 20).map(a => ({
+      id: id(a.id) || newId('bla'), texte: str(a.texte, 200).trim(), minutes: Math.max(0, Math.min(600, Math.round(Number(a.minutes) || 0))), fait: a.fait === true })),
+  })).filter(b => (b.jours.length || b.date) && b.debut && b.fin && b.debut < b.fin) }
 }
 
 function cleanCrm(data) {
