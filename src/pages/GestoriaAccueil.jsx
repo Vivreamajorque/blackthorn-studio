@@ -478,7 +478,6 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const estFait = t => faits.some(f => same(f, t)) || prioFaites.some(f => same(f, t))
   const estReportee = t => reportees.some(f => same(f, t))
   const libre = t => !estFait(t) && !estReportee(t)
-  const prioFaite = !!al.priorite && estFait(al.priorite)
   const suivante = urgent.find(i => libre(i.titre))?.titre || ''
   const priorite = al.priorite && libre(al.priorite) ? al.priorite : suivante
 
@@ -573,8 +572,8 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
           {inbox.length > 0 && <small>{inbox.length} en cours de classement par Alfred</small>}
         </form>
 
-        {priorite && <section className={'j-dabord' + (prioFaite ? ' fait' : '')}>
-          <p className="j-label">{prioFaite ? 'Bravo. Et maintenant, d’abord' : al.priorite && estReportee(al.priorite) ? 'Repoussé à demain. Et maintenant, d’abord' : 'D’abord'}</p>
+        {priorite && <section className="j-dabord">
+          <p className="j-label">Ta priorité{(l => l ? ' · ' + l.client + (l.projet ? ' · ' + l.projet : '') : '')(lienDe(prioItem || { id: '', titre: priorite }, crm))}</p>
           <h2>{priorite}</h2>
           <div className="j-focus-act">
             <button className="j-btn-on" disabled={!canSave} onClick={prioDone}>C’est fait</button>
