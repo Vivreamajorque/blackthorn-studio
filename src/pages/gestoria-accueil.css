@@ -340,3 +340,10 @@
 .mj-note button { font: inherit; font-size: .8rem; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--trait, #d7dedc); background: #fff; color: #103c42; cursor: pointer; }
 .mj-note button.on { background: #103c42 !important; color: #fff !important; border-color: #103c42; }
 .mj-note button.on:disabled { opacity: .5; }
+
+/* Relances : client / projet au-dessus du titre, note d'Amely, formulaire « Modifier ». */
+.mj-lien { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #2e7d72; margin-bottom: 2px; }
+.mj-annot { display: block; margin-top: 4px; font-size: .8rem; color: #6b4e16; background: #fbf3df; border-radius: 8px; padding: 4px 8px; }
+.mj-edit label { display: grid; gap: 3px; font-size: .78rem; color: #4a5a5c; }
+.mj-edit input, .mj-edit select { font: inherit; font-size: .88rem; border: 1px solid var(--trait, #d7dedc); border-radius: 10px; padding: 7px 10px; background: #fff; }
+.mj-edit .mj-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-content: stretch; }

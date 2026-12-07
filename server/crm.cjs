@@ -156,12 +156,13 @@ function cleanTaches(t) {
   return (Array.isArray(t) ? t : []).filter(x => x && str(x.titre).trim()).slice(0, 300).map(x => ({
     id: id(x.id) || newId('tac'), titre: str(x.titre, 200).trim(), detail: str(x.detail, 1500), quadrant: oneOf(x.quadrant, QUADRANTS, 'planifier'),
     echeance: date(x.echeance), fait: x.fait === true, faitLe: date(x.faitLe), source: oneOf(x.source, ['moi', 'alfred'], 'moi'),
-    domaine: str(x.domaine, 30), clientId: id(x.clientId) || '', creeLe: date(x.creeLe) || new Date().toISOString().slice(0, 10),
+    domaine: str(x.domaine, 30), clientId: id(x.clientId) || '', note: str(x.note, 1000).trim(), creeLe: date(x.creeLe) || new Date().toISOString().slice(0, 10),
   })).filter(x => !x.fait || !x.faitLe || x.faitLe >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10))
 }
 function cleanAlfred(a) {
   a = a && typeof a === 'object' ? a : {}
-  const map = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(-200).filter(([k]) => /^[\w:.-]{1,120}$/.test(k)).map(([k, v]) => [k, f(v)]).filter(([, v]) => v))
+  // Jusqu'à 2 000 éléments : au-delà de 200, les plus anciens « C'est fait » étaient oubliés et les éléments revenaient.
+  const map = (o, f, n = 2000) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(-n).filter(([k]) => k.length <= 260 && !/[\u0000-\u001f]/.test(k)).map(([k, v]) => [k, f(v)]).filter(([, v]) => v))
   return {
     priorite: str(a.priorite, 300), brief: str(a.brief, 3000), rapport: str(a.rapport, 6000), majLe: str(a.majLe, 25),
     cartes: Object.fromEntries(['clients', 'atelier', 'messages', 'compta', 'developper', 'livementor', 'perso'].map(k => [k, str(a.cartes && a.cartes[k], 600)]).filter(([, v]) => v)),
@@ -178,6 +179,8 @@ function cleanAlfred(a) {
     // Rangements corrigés par Amely (élément → client ou pilier) : ils priment sur le classement automatique.
     ranges: map(a.ranges, v => /^(c:[\w-]{1,40}|compta|developper|communication|divers)$/.test(String(v)) ? String(v) : ''),
     ecartes: map(a.ecartes, v => date(v)),
+    // Notes d'Amely posées sur un élément automatique (relance de devis, facture…), affichées sous l'élément.
+    notes: map(a.notes, v => str(v, 1000).trim(), 300),
     // Éléments automatiques repoussés : cachés jusqu'à la date indiquée.
     reportes: map(a.reportes, v => date(v)),
     // Priorités du jour cochées « C'est fait » dans l'encart d'Alfred.

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { money, baseCents, clientPotential, uid, useLivementor } from '../lib/gestoria-crm'
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
-import { QUADRANTS, AGENTS, matrice, dateCourte } from '../lib/gestoria-matrice.mjs'
+import { QUADRANTS, AGENTS, matrice, dateCourte, lienDe } from '../lib/gestoria-matrice.mjs'
 import { appliquerProposition, refuserProposition, TYPE_LABEL } from '../lib/gestoria-propositions.mjs'
 import { sessionsDuJour, duree, blocsDeLAgenda, destinations } from '../lib/gestoria-sessions.mjs'
 import '@fontsource-variable/bricolage-grotesque'
@@ -48,9 +48,22 @@ function useActions(crm, saveCrm, today) {
         ? saveAlfred(a => ({ ...a, reportes: { ...Object.fromEntries(Object.entries(a.reportes || {}).filter(([, v]) => v > today)), [item.id]: demain } }), 'Repoussé à demain.')
         : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, echeance: demain, quadrant: t.quadrant === 'faire' ? 'planifier' : t.quadrant } : t) }), 'Repoussé à demain.')
     },
-    // Annotation : part dans la boîte d'Alfred avec l'élément concerné ; il la traite à son prochain passage.
-    annoter: (item, texte) => saveAlfred(a => ({ ...a, inbox: [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16),
-      texte: 'Note d’Amely sur « ' + String(item.titre || '').slice(0, 150) + ' » : ' + texte, traite: false, sur: { id: String(item.id), titre: String(item.titre || '').slice(0, 200) } }] }), 'Note envoyée à Alfred.'),
+    // Annotation : reste affichée sous l'élément, et part dans la boîte d'Alfred ; il la traite à son prochain passage.
+    annoter: (item, texte) => saveCrm(d => {
+      const a = d.alfred || {}
+      const inbox = [...(a.inbox || []), { id: uid('inb'), date: new Date().toISOString().slice(0, 16),
+        texte: 'Note d’Amely sur « ' + String(item.titre || '').slice(0, 150) + ' » : ' + texte, traite: false, sur: { id: String(item.id), titre: String(item.titre || '').slice(0, 200) } }]
+      return item.auto
+        ? { ...d, alfred: { ...a, inbox, notes: { ...a.notes, [item.id]: texte } } }
+        : { ...d, alfred: { ...a, inbox }, taches: (d.taches || []).map(t => t.id === item.id ? { ...t, note: texte } : t) }
+    }, 'Note enregistrée.'),
+    // Modifier : une tâche est mise à jour ; un élément automatique devient une tâche modifiable (et l'automatique est écarté).
+    modifier: (item, v) => saveCrm(d => item.auto
+      ? { ...d, alfred: { ...(d.alfred || {}), ecartes: { ...d.alfred?.ecartes, [item.id]: today } },
+          taches: [...(d.taches || []), { id: uid('tac'), titre: v.titre, detail: v.detail, echeance: v.echeance, clientId: v.clientId, quadrant: item.quadrant, domaine: v.clientId ? 'clients' : (item.domaine || ''), source: 'moi', creeLe: today, note: item.note || '' }] }
+      : { ...d, taches: (d.taches || []).map(t => t.id === item.id ? { ...t, titre: v.titre, detail: v.detail, echeance: v.echeance, clientId: v.clientId, ...(v.clientId && v.clientId !== t.clientId && { domaine: 'clients' }) } : t) },
+    'Modifié.'),
+    crm,
     add: (titre, q, echeance = '', domaine = '') => saveCrm(d => ({ ...d, taches: [...(d.taches || []), { id: uid('tac'), titre, quadrant: q, source: 'moi', creeLe: today, echeance, domaine }] })),
   }
 }
@@ -80,12 +93,19 @@ function Item({ i, canSave, act, onGo, cibles, ici }) {
   const agent = i.agent && AGENTS.find(a => a.id === i.agent)?.nom
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
   const [note, setNote] = useState(null)
+  const [edit, setEdit] = useState(null)
+  const crm = act.crm
+  const lien = crm ? lienDe(i, crm) : null
   const envoyer = () => { const t = String(note || '').trim(); if (t) act.annoter(i, t).then(ok => ok !== false && setNote(null)) }
+  const ouvrirEdit = () => setEdit(edit ? null : { titre: i.titre || '', detail: i.auto ? (i.detail || '') : (i.detailBrut ?? ''), echeance: i.auto ? '' : (i.echeance || ''), clientId: i.clientId || lien?.clientId || '' })
+  const enregistrer = () => { if (edit.titre.trim()) act.modifier(i, { ...edit, titre: edit.titre.trim() }).then(ok => ok !== false && setEdit(null)) }
   return <li className={'mj-item q-' + i.quadrant}>
     <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => act.done(i)} aria-label={'Fait : ' + i.titre} />
-    <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId)} role={i.go || i.lien ? 'button' : undefined}>
+    <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId || lien?.clientId)} role={i.go || i.lien ? 'button' : undefined}>
+      {lien && <span className="mj-lien">{lien.client}{lien.projet ? ' · ' + lien.projet : ''}</span>}
       <strong>{i.titre}</strong>
       {(i.detail || agent || by) && <small className="acc-detail">{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
+      {i.note && <small className="mj-annot">Ta note : {i.note}</small>}
     </div>
     {i.facturer && <button className="mj-facturer" disabled={!canSave} onClick={() => onGo('clients', i.clientId, i.facturer)}>Facturer</button>}
     {cibles ? <select aria-label={'Ranger ailleurs : ' + i.titre} value="" disabled={!canSave} onChange={e => { const c = cibles.find(x => x.k === e.target.value); if (c) act.ranger(i, c.k, c.nom) }}>
@@ -95,8 +115,19 @@ function Item({ i, canSave, act, onGo, cibles, ici }) {
     <div className="mj-acts">
       <button type="button" disabled={!canSave} onClick={() => act.done(i)}>C’est fait</button>
       <button type="button" disabled={!canSave} onClick={() => act.repousser(i)}>Demain</button>
-      <button type="button" disabled={!canSave} aria-expanded={note !== null} onClick={() => setNote(note === null ? '' : null)}>Note pour Alfred</button>
+      <button type="button" disabled={!canSave} aria-expanded={!!edit} onClick={ouvrirEdit}>Modifier</button>
+      <button type="button" disabled={!canSave} aria-expanded={note !== null} onClick={() => setNote(note === null ? (i.note || '') : null)}>Note pour Alfred</button>
     </div>
+    {edit && <form className="mj-note mj-edit" onSubmit={e => { e.preventDefault(); enregistrer() }}>
+      <label>Titre<input autoFocus value={edit.titre} onChange={e => setEdit({ ...edit, titre: e.target.value })} /></label>
+      <label>Détails<textarea rows={3} value={edit.detail} onChange={e => setEdit({ ...edit, detail: e.target.value })} /></label>
+      <div className="mj-edit-row">
+        <label>Pour le<input type="date" value={edit.echeance} onChange={e => setEdit({ ...edit, echeance: e.target.value })} /></label>
+        <label>Client<select value={edit.clientId} onChange={e => setEdit({ ...edit, clientId: e.target.value })}>
+          <option value="">Aucun</option>{(crm?.clients || []).filter(c => c.statut !== 'archive' || c.id === edit.clientId).map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></label>
+      </div>
+      <div><button type="button" onClick={() => setEdit(null)}>Annuler</button><button className="on" disabled={!canSave || !edit.titre.trim()}>Enregistrer</button></div>
+    </form>}
     {note !== null && <form className="mj-note" onSubmit={e => { e.preventDefault(); envoyer() }}>
       <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Ex. : attendre la réponse de Nisha, ou à faire avant vendredi" aria-label={'Note pour Alfred sur : ' + i.titre} />
       <div><button type="button" onClick={() => setNote(null)}>Annuler</button><button className="on" disabled={!canSave || !String(note).trim()}>Envoyer à Alfred</button></div>
@@ -302,6 +333,7 @@ function Sessions({ sessions, crm, saveCrm, canSave, act, onGo }) {
   }, [open])
   useEffect(() => { if (open && !s) setOpen(null) }, [open, s])
   const effacer = x => saveCrm(d => ({ ...d, messages: { ...d.messages, items: (d.messages?.items || []).map(y => y.id === x.id ? { ...y, vu: true } : y) } }), 'Message rangé.')
+  const cibles = destinations(crm)
   if (!sessions.length) return <p className="se-vide">Aucune session aujourd’hui. Tout est à jour : avance ce qui compte pour toi.</p>
   return <>
     <ul className="se-list">{sessions.map(x => <li key={x.k}>

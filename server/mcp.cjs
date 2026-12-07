@@ -411,7 +411,7 @@ async function callTool(name, args, blob) {
     const base = e => e.vat?.baseCents ?? e.taxAmountCents ?? e.amountCents
     return {
       date: d, priorite_actuelle: crm.alfred?.priorite || null, dernier_passage_alfred: crm.alfred?.majLe || null,
-      matrice: Object.fromEntries(QUADRANTS.map(q => [q.id, { titre: q.titre, elements: m[q.id].map(i => ({ id: i.id, titre: i.titre, detail: i.detail || '', auto: !!i.auto, agent: i.agent || null })) }])),
+      matrice: Object.fromEntries(QUADRANTS.map(q => [q.id, { titre: q.titre, elements: m[q.id].map(i => ({ id: i.id, titre: i.titre, detail: i.detail || '', auto: !!i.auto, agent: i.agent || null, ...(i.note && { note_d_amely: i.note }) })) }])),
       boite_alfred_a_classer: (crm.alfred?.inbox || []).filter(x => !x.traite).map(x => ({ id: x.id, date: x.date, texte: x.texte, ...(x.sur && { annotation_sur: x.sur.titre }), ...(x.fichier && { fichier: x.fichier.nom + ' (' + x.fichier.mime + ') : lis-le avec alfred_lire_fichier' }) })),
       ce_que_tu_sais_d_amely: (crm.alfred?.profil || []).map(x => x.texte),
       a_valider: (crm.propositions || []).filter(x => x.statut === 'a_valider').map(x => ({ agent: x.agent, titre: x.titre, depuis: x.creeLe })),
@@ -420,6 +420,7 @@ async function callTool(name, args, blob) {
       canaux: Object.fromEntries(Object.entries(crm.canaux || {}).map(([k, v]) => [k, { statut: v.statut, lien: v.lien || '', action: v.action || '' }])),
       repousse_a_demain_par_amely: (crm.alfred?.prioReportees || []).filter(p => p.au > d).map(p => p.texte + ' (revient le ' + p.au + ')'),
       taches_faites_aujourdhui: [...(crm.taches || []).filter(t => t.fait && t.faitLe === d).map(t => t.titre), ...(crm.alfred?.prioFaites || []).filter(p => p.le === d).map(p => p.texte)],
+      deja_faites_14_jours_ne_pas_recreer: (crm.taches || []).filter(t => t.fait && t.faitLe && t.faitLe >= new Date(Date.parse(d + 'T12:00:00Z') - 14 * 864e5).toISOString().slice(0, 10)).map(t => t.titre + ' (faite le ' + t.faitLe + ')'),
       chiffres: { facture_annee: euros(inv.filter(e => e.date.startsWith(d.slice(0, 4))).reduce((s, e) => s + base(e), 0)),
         a_encaisser: euros(inv.filter(e => e.payment !== 'paid').reduce((s, e) => s + e.amountCents, 0)) },
       agenda_7_jours: await agendaComplet(crm, data.entries, lm, d, to),
@@ -469,7 +470,10 @@ async function callTool(name, args, blob) {
     if (!dateOk(args.echeance)) throw fail('Date invalide (AAAA-MM-JJ).')
     if (args.titre) {
       const t = newTache({ ...args, quadrant: args.quadrant || 'planifier' }, d)
-      await updateCrm(blob, c => ({ ...c, taches: [...(c.taches || []), t] }))
+      const { tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
+      let double = false
+      await updateCrm(blob, c => (double = tacheEnDouble(t.titre, c.taches, d)) ? c : ({ ...c, taches: [...(c.taches || []), t] }))
+      if (double) return { tache_creee: false, raison: 'Cette tâche existe déjà, ou Amely l’a faite il y a moins de 14 jours : ne la recrée pas.' }
       return { tache_creee: true, id: t.id, titre: t.titre, quadrant: t.quadrant }
     }
     await updateCrm(blob, c => ({ ...c, alfred: { ...(c.alfred || {}), inbox: [...(c.alfred?.inbox || []), { id: 'inb_' + randomBytes(6).toString('hex'), date: nowParis(), texte: String(args.texte).slice(0, 3000), traite: false }] } }))
@@ -497,9 +501,14 @@ async function callTool(name, args, blob) {
   if (name === 'alfred_classer') {
     const d = today()
     const traites = new Map((args.traites || []).map(x => [x.id, x.resultat || '']))
-    const taches = (args.taches || []).map(t => newTache(t, d))
+    const { tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
+    let taches = (args.taches || []).map(t => newTache(t, d)), doublons = 0
     await updateCrm(blob, c => {
       const a = c.alfred || {}
+      // Pas de doublon : ni une tâche déjà ouverte, ni une tâche cochée « C'est fait » il y a moins de 14 jours.
+      const garde = []
+      for (const t of taches) if (!tacheEnDouble(t.titre, [...(c.taches || []), ...garde], d)) garde.push(t)
+      doublons = taches.length - garde.length; taches = garde
       return { ...c, taches: [...(c.taches || []), ...taches],
         alfred: { ...a, inbox: (a.inbox || []).map(x => traites.has(x.id) ? { ...x, traite: true, resultat: String(traites.get(x.id)).slice(0, 500) } : x),
           ...(args.priorite != null && { priorite: String(args.priorite).slice(0, 300) }), ...(args.brief != null && { brief: String(args.brief).slice(0, 3000) }), ...(args.rapport != null && { rapport: String(args.rapport).slice(0, 6000) }), ...(args.cartes && typeof args.cartes === 'object' && { cartes: { ...(a.cartes || {}), ...Object.fromEntries(Object.entries(args.cartes).map(([k, v]) => [k, String(v || '').slice(0, 600)])) } }),
@@ -508,7 +517,7 @@ async function callTool(name, args, blob) {
         agents: { ...(c.agents || {}), ...((!args.agent || args.agent.id === 'alfred') && { alfred: { ...(c.agents?.alfred || {}), majLe: nowParis() } }),
           ...(args.agent && { [args.agent.id]: { majLe: nowParis(), resume: String(args.agent.resume || '').slice(0, 600), attente: String(args.agent.attente || '').slice(0, 400) } }) } }
     })
-    return { classes: traites.size, taches_creees: taches.length }
+    return { classes: traites.size, taches_creees: taches.length, ...(doublons && { doublons_ignores: doublons, a_savoir: 'Tâches déjà ouvertes ou faites récemment par Amely : non recréées.' }) }
   }
   if (name === 'alfred_lire_fichier') {
     const { data: crm } = await readCrm(blob)

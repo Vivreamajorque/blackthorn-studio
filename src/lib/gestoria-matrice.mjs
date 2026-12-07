@@ -137,15 +137,51 @@ export function autoItems({ entries = [], crm, today, lm = null }) {
   return out
 }
 
+// Deux titres qui parlent de la même chose (« Relancer Nisha sur le devis DEV-2026-002 » et
+// « Relancer Nisha sur le devis DEV-2026-002 (message prêt) »).
+const plat = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim()
+export function memeTitre(a, b) {
+  const x = plat(a), y = plat(b)
+  return !!x && !!y && (x === y || (y.length >= 12 && x.startsWith(y)) || (x.length >= 12 && y.startsWith(x)))
+}
+// Une tâche identique est déjà ouverte, ou a été faite depuis moins de 14 jours : on ne la recrée pas.
+export function tacheEnDouble(titre, taches = [], today) {
+  const depuis = addDays(today, -14)
+  return (taches || []).some(t => memeTitre(t.titre, titre) && (!t.fait || !t.faitLe || t.faitLe >= depuis))
+}
+
+// Client et projet d'un élément : par son client, sinon par les noms cités dans le titre.
+export function lienDe(i, crm) {
+  const actifs = c => (crm.projets || []).filter(p => p.clientId === c.id && ['en_cours', 'a_demarrer', 'en_pause'].includes(p.statut))
+  const titre = plat(i.titre)
+  let c = i.clientId && (crm.clients || []).find(x => x.id === i.clientId)
+  if (!c) {
+    const mots = t => plat(t).split(' ').filter(w => w.length >= 4)
+    c = (crm.clients || []).filter(x => x.statut !== 'archive').find(x => [...mots(x.nom), ...mots(String(x.contact || '').split(/[ ,]/)[0])].some(w => (' ' + titre + ' ').includes(' ' + w + ' ')))
+  }
+  if (c) {
+    const ps = actifs(c)
+    const p = ps.find(q => plat(i.detail).includes(plat(q.nom))) || (ps.length === 1 ? ps[0] : null)
+    return { client: c.nom, projet: p ? p.nom : '', clientId: c.id }
+  }
+  const pr = String(i.id).startsWith('auto:rel:') && (crm.prospects || []).find(x => x.id === String(i.id).split(':')[2])
+  if (pr) return { client: pr.entreprise || pr.nom, projet: 'Piste', clientId: '' }
+  return null
+}
+
 // Matrice complète : automatiques (moins les écartés, avec les déplacements) + tâches.
+// Un élément automatique qui a déjà sa tâche (ouverte ou faite) n'apparaît pas en double.
 export function matrice({ entries, crm, today, lm = null }) {
   const al = crm.alfred || {}
+  const notes = al.notes || {}
   const items = autoItems({ entries, crm, today, lm })
     .filter(i => !al.ecartes?.[i.id] && !(al.reportes?.[i.id] > today))
+    .filter(i => !(crm.taches || []).some(t => memeTitre(t.titre, i.titre)))
     .map(i => al.deplaces?.[i.id] ? { ...i, quadrant: al.deplaces[i.id] } : i)
+    .map(i => notes[i.id] ? { ...i, note: notes[i.id] } : i)
   for (const t of crm.taches || []) if (!t.fait) {
     const late = t.echeance && t.echeance <= today && t.quadrant === 'planifier'
-    items.push({ ...t, quadrant: late ? 'faire' : t.quadrant, detail: [t.detail, t.echeance && 'pour le ' + fr(t.echeance)].filter(Boolean).join(' · ') })
+    items.push({ ...t, quadrant: late ? 'faire' : t.quadrant, detailBrut: t.detail || '', detail: [t.detail, t.echeance && 'pour le ' + fr(t.echeance)].filter(Boolean).join(' · ') })
   }
   const by = Object.fromEntries(QUADRANTS.map(q => [q.id, []]))
   for (const i of items) by[i.quadrant]?.push(i)
