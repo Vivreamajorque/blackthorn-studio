@@ -347,3 +347,6 @@
 .mj-edit label { display: grid; gap: 3px; font-size: .78rem; color: #4a5a5c; }
 .mj-edit input, .mj-edit select { font: inherit; font-size: .88rem; border: 1px solid var(--trait, #d7dedc); border-radius: 10px; padding: 7px 10px; background: #fff; }
 .mj-edit .mj-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-content: stretch; }
+/* Détails longs : deux lignes, puis « Lire la suite ». */
+.acc-detail.court { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mj-suite { border: 0; background: none; padding: 2px 0; font: inherit; font-size: .78rem; color: #2e7d72; text-decoration: underline; cursor: pointer; }

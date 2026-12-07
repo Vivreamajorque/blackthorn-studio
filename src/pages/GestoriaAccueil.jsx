@@ -94,6 +94,7 @@ function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater }) {
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
   const [note, setNote] = useState(null)
   const [edit, setEdit] = useState(null)
+  const [plein, setPlein] = useState(false)
   const crm = act.crm
   const lien = crm ? lienDe(i, crm) : null
   const envoyer = () => { const t = String(note || '').trim(); if (t) act.annoter(i, t).then(ok => ok !== false && setNote(null)) }
@@ -104,7 +105,8 @@ function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater }) {
     <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId || lien?.clientId)} role={i.go || i.lien ? 'button' : undefined}>
       {lien && <span className="mj-lien">{lien.client}{lien.projet ? ' · ' + lien.projet : ''}</span>}
       <strong>{i.titre}</strong>
-      {(i.detail || agent || by) && <small className="acc-detail">{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
+      {(i.detail || agent || by) && <small className={'acc-detail' + (plein ? '' : ' court')}>{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
+      {String(i.detail || '').length > 140 && <button type="button" className="mj-suite" onClick={e => { e.stopPropagation(); setPlein(!plein) }}>{plein ? 'Réduire' : 'Lire la suite'}</button>}
       {i.note && <small className="mj-annot">Ta note : {i.note}</small>}
     </div>
     {i.facturer && <button className="mj-facturer" disabled={!canSave} onClick={() => onGo('clients', i.clientId, i.facturer)}>Facturer</button>}
