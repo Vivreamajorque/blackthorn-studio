@@ -89,7 +89,7 @@ function DayRibbon({ events, today }) {
   </div>
 }
 
-function Item({ i, canSave, act, onGo, cibles, ici }) {
+function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater }) {
   const agent = i.agent && AGENTS.find(a => a.id === i.agent)?.nom
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
   const [note, setNote] = useState(null)
@@ -100,7 +100,7 @@ function Item({ i, canSave, act, onGo, cibles, ici }) {
   const ouvrirEdit = () => setEdit(edit ? null : { titre: i.titre || '', detail: i.auto ? (i.detail || '') : (i.detailBrut ?? ''), echeance: i.auto ? '' : (i.echeance || ''), clientId: i.clientId || lien?.clientId || '' })
   const enregistrer = () => { if (edit.titre.trim()) act.modifier(i, { ...edit, titre: edit.titre.trim() }).then(ok => ok !== false && setEdit(null)) }
   return <li className={'mj-item q-' + i.quadrant}>
-    <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => act.done(i)} aria-label={'Fait : ' + i.titre} />
+    <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => onDone ? onDone() : act.done(i)} aria-label={'Fait : ' + i.titre} />
     <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId || lien?.clientId)} role={i.go || i.lien ? 'button' : undefined}>
       {lien && <span className="mj-lien">{lien.client}{lien.projet ? ' · ' + lien.projet : ''}</span>}
       <strong>{i.titre}</strong>
@@ -113,8 +113,8 @@ function Item({ i, canSave, act, onGo, cibles, ici }) {
       : <select aria-label="Déplacer" value={i.quadrant} disabled={!canSave} onChange={e => act.move(i, e.target.value)}>
       {QUADRANTS.map(x => <option key={x.id} value={x.id}>{x.titre}</option>)}</select>}
     <div className="mj-acts">
-      <button type="button" disabled={!canSave} onClick={() => act.done(i)}>C’est fait</button>
-      <button type="button" disabled={!canSave} onClick={() => act.repousser(i)}>Demain</button>
+      <button type="button" disabled={!canSave} onClick={() => onDone ? onDone() : act.done(i)}>C’est fait</button>
+      <button type="button" disabled={!canSave} onClick={() => onLater ? onLater() : act.repousser(i)}>Demain</button>
       <button type="button" disabled={!canSave} aria-expanded={!!edit} onClick={ouvrirEdit}>Modifier</button>
       <button type="button" disabled={!canSave} aria-expanded={note !== null} onClick={() => setNote(note === null ? (i.note || '') : null)}>Note pour Alfred</button>
     </div>
@@ -572,15 +572,11 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
           {inbox.length > 0 && <small>{inbox.length} en cours de classement par Alfred</small>}
         </form>
 
-        {priorite && <section className="j-dabord">
-          <p className="j-label">Ta priorité{(l => l ? ' · ' + l.client + (l.projet ? ' · ' + l.projet : '') : '')(lienDe(prioItem || { id: '', titre: priorite }, crm))}</p>
-          <h2>{priorite}</h2>
-          <div className="j-focus-act">
-            <button className="j-btn-on" disabled={!canSave} onClick={prioDone}>C’est fait</button>
-            <button className="j-btn-ghost" disabled={!canSave} onClick={prioReport}>Repousser à demain</button>
-            {prioItem?.facturer && <button className="j-btn-ghost" onClick={() => onGo('clients', prioItem.clientId, prioItem.facturer)}>Facturer maintenant</button>}
-            {prioItem && !prioItem.facturer && (prioItem.go || prioItem.lien) && <button className="j-btn-ghost" onClick={() => prioItem.lien ? window.open(prioItem.lien, '_blank', 'noopener') : onGo(prioItem.go, prioItem.clientId)}>Y aller</button>}
-          </div>
+        {priorite && <section className="j-premier">
+          <div className="j-section-head"><h2>À faire en premier</h2></div>
+          <ul className="mj-list">
+            <Item i={prioItem || { id: 'prio:' + priorite.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 80), titre: priorite, quadrant: 'faire', auto: true }} canSave={canSave} act={act} onGo={onGo} onDone={prioDone} onLater={prioReport} />
+          </ul>
         </section>}
 
         <MaJournee sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} today={today} todayEvents={todayEvents} majLe={al.majLe} />
