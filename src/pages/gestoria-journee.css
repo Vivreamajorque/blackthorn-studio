@@ -330,3 +330,6 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .bl-autres { margin-top: 8px; }
 .j .bl-sans { background: #fff; border: 1px solid var(--ligne); border-radius: 16px; padding: 6px 16px; }
 .j .bl-sans > summary { font-weight: 600; color: #103c42; }
+.j .bl .mj-list, .j .j-premier .mj-list, .j .bl-sans .mj-list { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: none !important; }
+.j .bl .mj-list > li, .j .j-premier .mj-list > li, .j .bl-sans .mj-list > li { grid-column: 1 / -1 !important; grid-area: auto !important; width: auto !important; }
+.mj-suite { justify-self: start; text-align: left; }
