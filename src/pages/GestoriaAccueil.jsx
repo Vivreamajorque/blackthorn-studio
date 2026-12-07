@@ -270,7 +270,7 @@ const PROPOSITION = [
   { jours: [1, 2, 3, 4, 5], debut: '16:00', fin: '18:00', pilier: 'clients' },
   { jours: [1, 2, 3, 4, 5], debut: '18:00', fin: '19:00', pilier: 'perso' },
 ]
-function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEvents, majLe }) {
+function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEvents, majLe, sauf }) {
   const [edit, setEdit] = useState(false)
   const blocs = crm.organisation?.blocs || []
   const jour = new Date(today + 'T12:00:00Z').getUTCDay()
@@ -301,7 +301,7 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
       <ol className="bl-list">{sections.map((sec, n) => {
         const b = sec.bloc
         const actions = b?.actions || []
-        const items = sec.dedans.flatMap(x => x.maintenant)
+        const items = sec.dedans.flatMap(x => x.maintenant).filter(i => i.id !== sauf) // la tâche « À faire en premier » n'est pas répétée
         const autres = sec.dedans.filter(x => x.valider.length || x.messages.length).map(x => ({ ...x, maintenant: [], ensuite: [], minutes: x.valider.length * 3 + x.messages.length * 3,
           duree: duree(x.valider.length * 3 + x.messages.length * 3), premier: '',
           resume: [x.valider.length && x.valider.length + ' à valider', x.messages.length && x.messages.length + ' message' + (x.messages.length > 1 ? 's' : '')].filter(Boolean).join(' · ') }))
@@ -597,7 +597,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
           </ul>
         </section>}
 
-        <MaJournee sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} today={today} todayEvents={todayEvents} majLe={al.majLe} />
+        <MaJournee sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} today={today} todayEvents={todayEvents} majLe={al.majLe} sauf={priorite ? prioItem?.id : undefined} />
 
         <details className="j-tout">
           <summary>Voir tout : domaines, rapport d’Alfred, choses sans date</summary>
