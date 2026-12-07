@@ -333,3 +333,28 @@ details[open] .eq-chev { transform: rotate(90deg); }
 .j .bl .mj-list, .j .j-premier .mj-list, .j .bl-sans .mj-list { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: none !important; }
 .j .bl .mj-list > li, .j .j-premier .mj-list > li, .j .bl-sans .mj-list > li { grid-column: 1 / -1 !important; grid-area: auto !important; width: auto !important; }
 .mj-suite { justify-self: start; text-align: left; }
+
+/* Lisibilité : une ligne = une tâche, piliers repliables. */
+.j .bl { padding: 0; }
+.j .bl > details > summary.bl-head { list-style: none; cursor: pointer; margin: 0; padding: 14px 16px; border-bottom: 0; }
+.j .bl > details > summary.bl-head::-webkit-details-marker { display: none; }
+.j .bl > details > summary.bl-head::after { content: '›'; font-size: 1.3rem; color: var(--gris); transition: transform .15s; margin-left: 4px; }
+.j .bl > details[open] > summary.bl-head::after { transform: rotate(90deg); }
+.j .bl > details[open] > summary.bl-head { border-bottom: 1px solid var(--ligne); }
+.j .bl > details > :not(summary) { margin-left: 16px; margin-right: 16px; }
+.j .bl > details > :last-child { margin-bottom: 8px; }
+.j .bl-head strong { font-size: 1.12rem; }
+.bl-nb { min-width: 24px; height: 24px; border-radius: 999px; background: var(--b, #2e7d72); color: #fff; font-size: .78rem; font-weight: 700; display: inline-grid; place-items: center; padding: 0 6px; }
+.bl-nb:empty { display: none; }
+.j .bl-temps { margin-left: auto; }
+.j .mj-item.mj-compact { grid-template-columns: 24px minmax(0, 1fr) 16px; align-items: center; padding: 12px 2px; }
+.j .mj-item.mj-compact.ouvert { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; background: #f8f6f1; border-radius: 12px; padding: 12px 10px; }
+.j .mj-compact .acc-item { cursor: pointer; }
+.j .mj-compact .acc-item strong { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.j .mj-compact .mj-lien { font-size: .7rem; margin-bottom: 3px; }
+.j .mj-compact:not(.ouvert) .mj-annot { display: inline-block; margin: 4px 0 0; padding: 1px 8px; font-size: .72rem; }
+.mj-chev { color: var(--gris); font-size: 1.3rem; line-height: 1; }
+.j .mj-compact .acc-detail { font-size: .88rem; line-height: 1.45; margin-top: 6px; }
+.j .mj-compact .mj-acts { margin-top: 8px; }
+.j .j-premier .mj-item.mj-compact { padding: 16px 16px; }
+.j .j-premier .mj-compact .acc-item strong { font-size: 1.15rem; }

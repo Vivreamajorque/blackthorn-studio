@@ -89,37 +89,43 @@ function DayRibbon({ events, today }) {
   </div>
 }
 
-function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater }) {
+function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater, compact }) {
   const agent = i.agent && AGENTS.find(a => a.id === i.agent)?.nom
   const by = i.source && i.source !== 'moi' && AGENTS.find(a => a.id === i.source)?.nom
   const [note, setNote] = useState(null)
   const [edit, setEdit] = useState(null)
   const [plein, setPlein] = useState(false)
+  // Mode compact (Ma journée) : une ligne = le titre ; un toucher déplie les détails et les boutons.
+  const [ouvert, setOuvert] = useState(!compact)
+  const replie = compact && !ouvert
+  const aller = () => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId || lien?.clientId)
   const crm = act.crm
   const lien = crm ? lienDe(i, crm) : null
   const envoyer = () => { const t = String(note || '').trim(); if (t) act.annoter(i, t).then(ok => ok !== false && setNote(null)) }
   const ouvrirEdit = () => setEdit(edit ? null : { titre: i.titre || '', detail: i.auto ? (i.detail || '') : (i.detailBrut ?? ''), echeance: i.auto ? '' : (i.echeance || ''), clientId: i.clientId || lien?.clientId || '' })
   const enregistrer = () => { if (edit.titre.trim()) act.modifier(i, { ...edit, titre: edit.titre.trim() }).then(ok => ok !== false && setEdit(null)) }
-  return <li className={'mj-item q-' + i.quadrant}>
+  return <li className={'mj-item q-' + i.quadrant + (compact ? ' mj-compact' + (ouvert ? ' ouvert' : '') : '')}>
     <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => onDone ? onDone() : act.done(i)} aria-label={'Fait : ' + i.titre} />
-    <div className="acc-item" onClick={() => i.lien ? window.open(i.lien, '_blank', 'noopener') : i.go && onGo(i.go, i.clientId || lien?.clientId)} role={i.go || i.lien ? 'button' : undefined}>
+    <div className="acc-item" onClick={() => compact ? setOuvert(!ouvert) : aller()} role={compact || i.go || i.lien ? 'button' : undefined} aria-expanded={compact ? ouvert : undefined}>
       {lien && <span className="mj-lien">{lien.client}{lien.projet ? ' · ' + lien.projet : ''}</span>}
       <strong>{i.titre}</strong>
-      {(i.detail || agent || by) && <small className={'acc-detail' + (plein ? '' : ' court')}>{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
-      {String(i.detail || '').length > 140 && <button type="button" className="mj-suite" onClick={e => { e.stopPropagation(); setPlein(!plein) }}>{plein ? 'Réduire' : 'Lire la suite'}</button>}
-      {i.note && <small className="mj-annot">Ta note : {i.note}</small>}
+      {!replie && (i.detail || agent || by) && <small className={'acc-detail' + (plein ? '' : ' court')}>{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
+      {!replie && String(i.detail || '').length > 140 && <button type="button" className="mj-suite" onClick={e => { e.stopPropagation(); setPlein(!plein) }}>{plein ? 'Réduire' : 'Lire la suite'}</button>}
+      {i.note && <small className="mj-annot">{replie ? 'Note' : 'Ta note : ' + i.note}</small>}
     </div>
-    {i.facturer && <button className="mj-facturer" disabled={!canSave} onClick={() => onGo('clients', i.clientId, i.facturer)}>Facturer</button>}
-    {cibles ? <select aria-label={'Ranger ailleurs : ' + i.titre} value="" disabled={!canSave} onChange={e => { const c = cibles.find(x => x.k === e.target.value); if (c) act.ranger(i, c.k, c.nom) }}>
+    {replie && <span className="mj-chev" aria-hidden="true">›</span>}
+    {!replie && i.facturer && <button className="mj-facturer" disabled={!canSave} onClick={() => onGo('clients', i.clientId, i.facturer)}>Facturer</button>}
+    {replie ? null : cibles ? <select aria-label={'Ranger ailleurs : ' + i.titre} value="" disabled={!canSave} onChange={e => { const c = cibles.find(x => x.k === e.target.value); if (c) act.ranger(i, c.k, c.nom) }}>
       <option value="">Ranger ailleurs…</option>{cibles.filter(c => c.k !== ici).map(c => <option key={c.k} value={c.k}>{c.nom}</option>)}</select>
       : <select aria-label="Déplacer" value={i.quadrant} disabled={!canSave} onChange={e => act.move(i, e.target.value)}>
       {QUADRANTS.map(x => <option key={x.id} value={x.id}>{x.titre}</option>)}</select>}
-    <div className="mj-acts">
+    {!replie && <div className="mj-acts">
       <button type="button" disabled={!canSave} onClick={() => onDone ? onDone() : act.done(i)}>C’est fait</button>
       <button type="button" disabled={!canSave} onClick={() => onLater ? onLater() : act.repousser(i)}>Demain</button>
       <button type="button" disabled={!canSave} aria-expanded={!!edit} onClick={ouvrirEdit}>Modifier</button>
       <button type="button" disabled={!canSave} aria-expanded={note !== null} onClick={() => setNote(note === null ? (i.note || '') : null)}>Note pour Alfred</button>
-    </div>
+      {compact && (i.go || i.lien) && <button type="button" onClick={aller}>Ouvrir</button>}
+    </div>}
     {edit && <form className="mj-note mj-edit" onSubmit={e => { e.preventDefault(); enregistrer() }}>
       <label>Titre<input autoFocus value={edit.titre} onChange={e => setEdit({ ...edit, titre: e.target.value })} /></label>
       <label>Détails<textarea rows={3} value={edit.detail} onChange={e => setEdit({ ...edit, detail: e.target.value })} /></label>
@@ -287,12 +293,12 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
       ...(sansBloc.length ? [{ id: 'sans', pilier: 'perso', titre: 'Pas dans un bloc aujourd’hui', dedans: sansBloc }] : [])]
     : Object.keys(PILIER_NOM).map(k => ({ id: k, pilier: k, titre: PILIER_NOM[k], dedans: sessions.filter(x => pilierDe(x) === k) })).filter(x => x.dedans.length)
   const plusTard = sessions.flatMap(x => x.ensuite)
-  const ligne = i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} cibles={cibles} />
+  const ligne = i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} cibles={cibles} compact />
   return <>
     <div className="j-section-head"><h2>Ma journée</h2>
       <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Mes blocs' : 'Poser mes blocs'}</button></small></div>
     {sections.length === 0 ? <p className="se-vide">Rien à faire aujourd’hui. Tout est à jour.</p> :
-      <ol className="bl-list">{sections.map(sec => {
+      <ol className="bl-list">{sections.map((sec, n) => {
         const b = sec.bloc
         const actions = b?.actions || []
         const items = sec.dedans.flatMap(x => x.maintenant)
@@ -301,13 +307,14 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
           resume: [x.valider.length && x.valider.length + ' à valider', x.messages.length && x.messages.length + ' message' + (x.messages.length > 1 ? 's' : '')].filter(Boolean).join(' · ') }))
         const estime = actions.filter(a => !a.fait).reduce((t, a) => t + (a.minutes || 0), 0) + items.length * 15
         const pendant = b ? rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut) : []
-        return <li key={sec.id} className={'bl bl-' + sec.pilier}>
-          <div className="bl-head">
+        return <li key={sec.id} className={'bl bl-' + sec.pilier}><details open={n === 0 || undefined}>
+          <summary className="bl-head">
             {b && <span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span>}
             <strong>{sec.titre}</strong>
             {estime > 0 && <small className={'bl-temps' + (b && estime > minutesBloc(b) ? ' trop' : '')}>{duree(estime)}{b ? ' sur ' + duree(minutesBloc(b)).replace('~', '') : ''}</small>}
+            <span className="bl-nb">{items.length + actions.filter(a => !a.fait).length || ''}</span>
             {b?.google && <small className="bl-g">depuis ton agenda</small>}
-          </div>
+          </summary>
           {pendant.map(e => <p key={e.id} className="bl-rdv">{e.start.slice(11, 16)} · {e.title}</p>)}
           {actions.length > 0 && <ul className="bl-actions">{actions.map(a => <li key={a.id} className={a.fait ? 'fait' : ''}>
             <label><input type="checkbox" checked={a.fait} disabled={!canSave} onChange={() => cocher(b, a)} /> {a.texte}</label>
@@ -315,7 +322,7 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
           {items.length > 0 && <ul className="mj-list">{items.map(ligne)}</ul>}
           {autres.length > 0 && <div className="bl-autres"><Sessions sessions={autres} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} /></div>}
           {!actions.length && !items.length && !autres.length && <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
-        </li>
+        </details></li>
       })}</ol>}
     {plusTard.length > 0 && <details className="bl-sans"><summary>Plus tard ({plusTard.length})</summary><ul className="mj-list">{plusTard.map(ligne)}</ul></details>}
     {edit && <BlocsEditor blocs={blocs} clients={(crm.clients || []).filter(c => c.statut !== 'archive')} today={today} canSave={canSave} onClose={() => setEdit(false)}
@@ -586,7 +593,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
         {priorite && <section className="j-premier">
           <div className="j-section-head"><h2>À faire en premier</h2></div>
           <ul className="mj-list">
-            <Item i={prioItem || { id: 'prio:' + priorite.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 80), titre: priorite, quadrant: 'faire', auto: true }} canSave={canSave} act={act} onGo={onGo} onDone={prioDone} onLater={prioReport} />
+            <Item i={prioItem || { id: 'prio:' + priorite.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 80), titre: priorite, quadrant: 'faire', auto: true }} canSave={canSave} act={act} onGo={onGo} onDone={prioDone} onLater={prioReport} compact />
           </ul>
         </section>}
 
