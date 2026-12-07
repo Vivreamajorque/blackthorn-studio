@@ -280,34 +280,44 @@ function MaJournee({ sessions, crm, saveCrm, canSave, act, onGo, today, todayEve
   const minutesBloc = b => (Number(b.fin.slice(0, 2)) * 60 + Number(b.fin.slice(3, 5))) - (Number(b.debut.slice(0, 2)) * 60 + Number(b.debut.slice(3, 5)))
   const nomClient = id => (crm.clients || []).find(c => c.id === id)?.nom || ''
   const rdv = todayEvents.filter(e => !e.allDay && !google.some(g => g.id === 'g-' + e.id))
+  const cibles = destinations(crm)
+  // Une seule liste : les blocs du jour dans l'ordre des heures ; sans bloc, la journée rangée par pilier.
+  const sections = duJour.length
+    ? [...duJour.map(b => ({ id: b.id, bloc: b, pilier: b.pilier, titre: PILIER_NOM[b.pilier] + (b.clientId && nomClient(b.clientId) ? ' · ' + nomClient(b.clientId) : ''), dedans: sessions.filter(x => dansBloc(b, x)) })),
+      ...(sansBloc.length ? [{ id: 'sans', pilier: 'perso', titre: 'Pas dans un bloc aujourd’hui', dedans: sansBloc }] : [])]
+    : Object.keys(PILIER_NOM).map(k => ({ id: k, pilier: k, titre: PILIER_NOM[k], dedans: sessions.filter(x => pilierDe(x) === k) })).filter(x => x.dedans.length)
+  const plusTard = sessions.flatMap(x => x.ensuite)
+  const ligne = i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} cibles={cibles} />
   return <>
     <div className="j-section-head"><h2>Ma journée</h2>
       <small>{majLe ? 'Remplie par Alfred ' + ago(majLe) + ' · ' : ''}<button className="mgc-link" onClick={() => setEdit(true)}>{blocs.length ? 'Mes blocs' : 'Poser mes blocs'}</button></small></div>
-    {blocs.length === 0 && !google.length ? <div className="bl-vide">
-      <p>Pose ici tes blocs de travail : l’heure, le pilier, le client et les actions à mener avec leur temps estimé. Chaque jour, Alfred met dedans ce qui t’attend.</p>
-      <button className="j-btn-on" disabled={!canSave} onClick={() => setEdit(true)}>Définir mes blocs</button>
-    </div> : duJour.length === 0 ? <p className="se-vide">Pas de bloc de travail aujourd’hui. Profite.</p> :
-      <ol className="bl-list">{duJour.map(b => {
-        const dedans = sessions.filter(x => dansBloc(b, x))
-        const pendant = rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut)
-        const actions = b.actions || []
-        const estime = actions.filter(a => !a.fait).reduce((t, a) => t + (a.minutes || 0), 0)
-        const dispo = minutesBloc(b)
-        return <li key={b.id} className={'bl bl-' + b.pilier}>
-          <div className="bl-head"><span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span><strong>{PILIER_NOM[b.pilier]}{b.clientId && nomClient(b.clientId) ? ' · ' + nomClient(b.clientId) : ''}</strong>{b.google && <small className="bl-g">depuis ton agenda</small>}</div>
+    {sections.length === 0 ? <p className="se-vide">Rien à faire aujourd’hui. Tout est à jour.</p> :
+      <ol className="bl-list">{sections.map(sec => {
+        const b = sec.bloc
+        const actions = b?.actions || []
+        const items = sec.dedans.flatMap(x => x.maintenant)
+        const autres = sec.dedans.filter(x => x.valider.length || x.messages.length).map(x => ({ ...x, maintenant: [], ensuite: [], minutes: x.valider.length * 3 + x.messages.length * 3,
+          duree: duree(x.valider.length * 3 + x.messages.length * 3), premier: '',
+          resume: [x.valider.length && x.valider.length + ' à valider', x.messages.length && x.messages.length + ' message' + (x.messages.length > 1 ? 's' : '')].filter(Boolean).join(' · ') }))
+        const estime = actions.filter(a => !a.fait).reduce((t, a) => t + (a.minutes || 0), 0) + items.length * 15
+        const pendant = b ? rdv.filter(e => e.start.slice(11, 16) < b.fin && (e.end || e.start).slice(11, 16) > b.debut) : []
+        return <li key={sec.id} className={'bl bl-' + sec.pilier}>
+          <div className="bl-head">
+            {b && <span className="bl-heure">{b.debut.replace(':', ' h ')} – {b.fin.replace(':', ' h ')}</span>}
+            <strong>{sec.titre}</strong>
+            {estime > 0 && <small className={'bl-temps' + (b && estime > minutesBloc(b) ? ' trop' : '')}>{duree(estime)}{b ? ' sur ' + duree(minutesBloc(b)).replace('~', '') : ''}</small>}
+            {b?.google && <small className="bl-g">depuis ton agenda</small>}
+          </div>
           {pendant.map(e => <p key={e.id} className="bl-rdv">{e.start.slice(11, 16)} · {e.title}</p>)}
-          {actions.length > 0 && <>
-            <ul className="bl-actions">{actions.map(a => <li key={a.id} className={a.fait ? 'fait' : ''}>
-              <label><input type="checkbox" checked={a.fait} disabled={!canSave} onChange={() => cocher(b, a)} /> {a.texte}</label>
-              {a.minutes > 0 && <small>{duree(a.minutes).replace('~', '')}</small>}</li>)}</ul>
-            {estime > 0 && <p className={'bl-estime' + (estime > dispo ? ' trop' : '')}>Temps estimé : {duree(estime).replace('~', '')} sur {duree(dispo).replace('~', '')}{estime > dispo ? ' · ça déborde, garde l’essentiel' : ''}</p>}
-          </>}
-          {dedans.length ? <Sessions sessions={dedans} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} />
-            : !actions.length && <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
+          {actions.length > 0 && <ul className="bl-actions">{actions.map(a => <li key={a.id} className={a.fait ? 'fait' : ''}>
+            <label><input type="checkbox" checked={a.fait} disabled={!canSave} onChange={() => cocher(b, a)} /> {a.texte}</label>
+            {a.minutes > 0 && <small>{duree(a.minutes).replace('~', '')}</small>}</li>)}</ul>}
+          {items.length > 0 && <ul className="mj-list">{items.map(ligne)}</ul>}
+          {autres.length > 0 && <div className="bl-autres"><Sessions sessions={autres} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} /></div>}
+          {!actions.length && !items.length && !autres.length && <p className="bl-rien">Rien en attente : avance ce qui compte pour toi.</p>}
         </li>
       })}</ol>}
-    {blocs.length > 0 && sansBloc.length > 0 && <details className="bl-sans"><summary>Sans bloc aujourd’hui ({sansBloc.map(x => x.nom).join(', ')})</summary>
-      <Sessions sessions={sansBloc} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} /></details>}
+    {plusTard.length > 0 && <details className="bl-sans"><summary>Plus tard ({plusTard.length})</summary><ul className="mj-list">{plusTard.map(ligne)}</ul></details>}
     {edit && <BlocsEditor blocs={blocs} clients={(crm.clients || []).filter(c => c.statut !== 'archive')} today={today} canSave={canSave} onClose={() => setEdit(false)}
       onSave={liste => saveCrm(d => ({ ...d, organisation: { ...d.organisation, blocs: liste } }), 'Tes blocs sont enregistrés.').then(ok => ok && setEdit(false))} />}
   </>
@@ -538,7 +548,6 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const pct = Math.min(100, Math.round((avant2027 ? billed / goalMois : billed2027 / goal) * 100))
 
   const sessions = sessionsDuJour({ m, crm, msgs, todayEvents, today })
-  const totalMin = sessions.reduce((t, x) => t + x.minutes, 0)
   const nbValider = (crm.propositions || []).filter(p => p.statut === 'a_valider').length
 
   return <div className="j">
@@ -546,7 +555,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
       <div className="j-hello">
         <p className="j-date">{(d => d[0].toUpperCase() + d.slice(1))(new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
         <h1>{hello()} Amely</h1>
-        <p className="j-sous">{sessions.length ? 'Ta journée : ' + sessions.length + ' session' + (sessions.length > 1 ? 's' : '') + ', ' + duree(totalMin).slice(1) + (nbValider ? ' · ' + nbValider + ' à valider' : '') : 'Tout est à jour.'}</p>
+        <p className="j-sous">{(n => n ? n + ' chose' + (n > 1 ? 's' : '') + ' à faire aujourd’hui' + (nbValider ? ' · ' + nbValider + ' à valider' : '') : 'Tout est à jour.')(sessions.reduce((t, x) => t + x.maintenant.length, 0))}</p>
       </div>
       <button className="j-chiffres" onClick={() => onGo('pilotage')} title="Voir le pilotage">
         <span>{money(billed)} facturés en {moisNom}</span>
