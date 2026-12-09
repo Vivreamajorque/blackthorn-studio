@@ -77,12 +77,12 @@ export function autoItems({ entries = [], crm, today, lm = null }) {
       const n = days(today, p.prochainRdv.slice(0, 10))
       if (n >= 0 && n <= 1) add('rdv:' + p.id + ':' + p.prochainRdv, 'faire', 'Préparer le rendez-vous ' + c.nom, { detail: (n === 0 ? 'aujourd’hui' : 'demain') + (p.prochainRdv.length > 10 ? ' à ' + p.prochainRdv.slice(11, 16) : '') + ' · ' + p.nom, domaine: 'clients', go: 'clients', clientId: c.id })
     }
-    const q = (p.questions || []).filter(q => !q.traitee).length
-    const l = (p.lecons || []).filter(l => l.statut === 'a_valider').length
-    if (q || l) add('espace:' + p.id + ':' + q + ':' + l, 'faire', c.nom + ' attend ta réponse', { detail: [q && q + ' question' + (q > 1 ? 's' : ''), l && l + ' leçon' + (l > 1 ? 's' : '') + ' à relire'].filter(Boolean).join(' · ') + ' · ' + p.nom, domaine: 'clients', go: 'clients', clientId: c.id })
+    const qs = (p.questions || []).filter(q => !q.traitee)
+    const ls = (p.lecons || []).filter(l => l.statut === 'a_valider')
+    if (qs.length || ls.length) add('espace:' + p.id + ':' + [...qs.map(q => q.id), ...ls.map(l => l.id)].join(','), 'faire', c.nom + ' attend ta réponse', { detail: [qs.length && qs.length + ' question' + (qs.length > 1 ? 's' : ''), ls.length && ls.length + ' leçon' + (ls.length > 1 ? 's' : '') + ' à relire'].filter(Boolean).join(' · ') + ' · ' + p.nom, domaine: 'clients', go: 'clients', clientId: c.id })
     const k = p.construction
     if (k?.actif) {
-      for (const e of k.etapes.filter(e => e.etat === 'a_tester')) add('atelier:' + e.id + ':' + e.majLe, 'faire', 'Tester « ' + e.titre + ' »', { detail: 'Atelier · ' + p.nom + (e.aVerifier ? ' · ' + e.aVerifier.slice(0, 160) : ''), domaine: 'clients', go: 'clients', clientId: c.id })
+      for (const e of k.etapes.filter(e => e.etat === 'a_tester')) add('atelier:' + e.id, 'faire', 'Tester « ' + e.titre + ' »', { detail: 'Atelier · ' + p.nom + (e.aVerifier ? ' · ' + e.aVerifier.slice(0, 160) : ''), domaine: 'clients', go: 'clients', clientId: c.id })
       if (k.cahier && !k.cahierValide) add('atelier-cahier:' + p.id, 'planifier', 'Relire le cahier de construction', { detail: 'Atelier · ' + p.nom, domaine: 'clients', go: 'clients', clientId: c.id })
     }
     if (['en_cours', 'a_demarrer'].includes(p.statut)) {
@@ -101,14 +101,14 @@ export function autoItems({ entries = [], crm, today, lm = null }) {
   }
   // Annonces trouvées par l'agent, pas encore triées : une seule ligne, pas une par annonce.
   const aTrier = crm.prospects.filter(p => p.origine === 'agent' && !p.decision && p.statut === 'nouveau')
-  if (aTrier.length) add('trier:' + today, 'planifier', 'Trier ' + (aTrier.length > 1 ? aTrier.length + ' nouvelles annonces' : 'une nouvelle annonce'), { detail: 'Pour chacune : ça m’intéresse ou pas pour moi.', domaine: 'commercial', go: 'prospection', agent: 'commercial' })
+  if (aTrier.length) add('trier:annonces', 'planifier', 'Trier ' + (aTrier.length > 1 ? aTrier.length + ' nouvelles annonces' : 'une nouvelle annonce'), { detail: 'Pour chacune : ça m’intéresse ou pas pour moi.', domaine: 'commercial', go: 'prospection', agent: 'commercial' })
   for (const p of crm.prospects.filter(p => !['gagne', 'perdu'].includes(p.statut))) {
-    if (p.relance && p.relance <= addDays(today, 1)) add('rel:' + p.id + ':' + p.relance, 'deleguer', 'Relancer ' + p.nom + (p.entreprise ? ' (' + p.entreprise + ')' : ''), { detail: p.relance < today ? 'prévu le ' + fr(p.relance) : p.relance === today ? 'aujourd’hui' : 'demain', domaine: 'commercial', go: 'prospection', agent: 'commercial' })
+    if (p.relance && p.relance <= addDays(today, 1)) add('rel:' + p.id, 'deleguer', 'Relancer ' + p.nom + (p.entreprise ? ' (' + p.entreprise + ')' : ''), { detail: p.relance < today ? 'prévu le ' + fr(p.relance) : p.relance === today ? 'aujourd’hui' : 'demain', domaine: 'commercial', go: 'prospection', agent: 'commercial' })
     else if (!p.relance && p.statut === 'nouveau' && p.origine !== 'agent') add('pro:' + p.id, 'plus_tard', 'Qualifier la piste ' + p.nom, { detail: p.entreprise || p.source || '', domaine: 'commercial', go: 'prospection' })
   }
   for (const [key, name] of [['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['indeed', 'Indeed'], ['site', 'Page web']]) {
     const c = (crm.canaux || {})[key]
-    if (c && c.action) add('canal:' + key + ':' + (c.date || ''), c.date && c.date <= today ? 'planifier' : 'plus_tard', name + ' · ' + c.action, { detail: c.date ? 'prévu le ' + fr(c.date) : '', domaine: 'communication', go: 'prospection', agent: 'communication' })
+    if (c && c.action) add('canal:' + key, c.date && c.date <= today ? 'planifier' : 'plus_tard', name + ' · ' + c.action, { detail: c.date ? 'prévu le ' + fr(c.date) : '', domaine: 'communication', go: 'prospection', agent: 'communication' })
   }
   for (const m of (crm.messages?.items || []).filter(m => !m.vu)) {
     const important = m.source === 'client' || m.source === 'malt' || !!m.clientId
@@ -144,9 +144,9 @@ export function memeTitre(a, b) {
   const x = plat(a), y = plat(b)
   return !!x && !!y && (x === y || (y.length >= 12 && x.startsWith(y)) || (x.length >= 12 && y.startsWith(x)))
 }
-// Une tâche identique est déjà ouverte, ou a été faite depuis moins de 14 jours : on ne la recrée pas.
+// Une tâche identique est déjà ouverte, ou a été faite depuis moins d’un an : on ne la recrée pas.
 export function tacheEnDouble(titre, taches = [], today) {
-  const depuis = addDays(today, -14)
+  const depuis = addDays(today, -365)
   return (taches || []).some(t => memeTitre(t.titre, titre) && (!t.fait || !t.faitLe || t.faitLe >= depuis))
 }
 
