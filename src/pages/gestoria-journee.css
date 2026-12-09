@@ -401,3 +401,7 @@ details.j-file[open] > summary::after { transform: rotate(90deg); }
   .j-file-body { padding: 0 14px 14px; }
   .j-fait small { display: none; }
 }
+/* File unique : neutraliser les zones de grille des anciennes listes, bouton de validation lisible. */
+.j-file .mj-list { grid-template-areas: none !important; grid-auto-rows: auto; }
+.j-file .mj-list > li { grid-area: auto !important; }
+.j-file .av-act button:first-child { color: #fff; }
