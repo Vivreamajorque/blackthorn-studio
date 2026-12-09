@@ -405,3 +405,4 @@ details.j-file[open] > summary::after { transform: rotate(90deg); }
 .j-file .mj-list { grid-template-areas: none !important; grid-auto-rows: auto; }
 .j-file .mj-list > li { grid-area: auto !important; }
 .j-file .av-act button:first-child { color: #fff; }
+.j-file .av-ok { color: #fff !important; }
