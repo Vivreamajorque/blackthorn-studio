@@ -38,9 +38,9 @@ function useActions(crm, saveCrm, today) {
     move: (item, q) => item.quadrant === q ? null : item.auto
       ? saveAlfred(a => ({ ...a, deplaces: { ...a.deplaces, [item.id]: q } }))
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, quadrant: q } : t) })),
-    done: item => item.auto
-      ? saveAlfred(a => ({ ...a, ecartes: { ...a.ecartes, [item.id]: today } }), 'C’est noté.')
-      : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }), 'Bravo, c’est fait.'),
+    done: item => saveCrm(d => {
+      const al = d.alfred || {}      const msgId = item.auto && String(item.id).startsWith('auto:msg:') ? String(item.id).slice(9) : ''      return { ...d,
+      alfred: item.auto ? { ...al, ecartes: { ...al.ecartes, [item.id]: today } } : al,         messages: msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages,         taches: item.auto ? d.taches : (d.taches || []).map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }     }, item.auto ? 'C’est noté.' : 'Bravo, c’est fait.'),
     // Repousser à demain : une tâche passe à demain (rien n'est coché), un élément automatique se cache jusqu'à demain.
     repousser: item => {
       const demain = addDays(today, 1)
@@ -535,16 +535,16 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   // « C'est fait » : on note la priorité comme faite (elle disparaît tout de suite) et on coche la tâche ou l'élément lié, en un seul enregistrement.
   const prioDone = () => saveCrm(d => {
     const a = d.alfred || {}
-    const alfred = { ...a, prioFaites: [...(a.prioFaites || []), { texte: priorite, le: today }].slice(-30) }
-    if (prioItem?.auto) alfred.ecartes = { ...a.ecartes, [prioItem.id]: today }
+    const alfred = { ...a, prioFaites: [...(a.prioFaites || []), { texte: priorite, le: today }].slice(-500) }
+    if (prioItem?.auto) alfred.ecartes = { ...a.ecartes, [prioItem.id]: today }     const msgId = prioItem?.auto && String(prioItem.id).startsWith('auto:msg:') ? String(prioItem.id).slice(9) : ''     const messages = msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages
     const taches = prioItem && !prioItem.auto ? (d.taches || []).map(t => t.id === prioItem.id ? { ...t, fait: true, faitLe: today } : t) : d.taches
-    return { ...d, alfred, taches }
+    return { ...d, alfred, messages, taches }
   }, 'Bravo, c’est fait.')
   // « Repousser à demain » : la priorité sort de l'encart jusqu'à demain ; une tâche à faire aujourd'hui passe à demain (rien n'est coché).
   const prioReport = () => saveCrm(d => {
     const a = d.alfred || {}
     const demain = addDays(today, 1)
-    const alfred = { ...a, prioReportees: [...(a.prioReportees || []).filter(p => p.au > today), { texte: priorite, le: today, au: demain }].slice(-30) }
+    const alfred = { ...a, prioReportees: [...(a.prioReportees || []).filter(p => p.au > today), { texte: priorite, le: today, au: demain }].slice(-500) }    if (prioItem?.auto) alfred.reportes = { ...a.reportes, [prioItem.id]: demain }
     const taches = prioItem && !prioItem.auto ? (d.taches || []).map(t => t.id === prioItem.id && (!t.echeance || t.echeance <= today) ? { ...t, echeance: demain } : t) : d.taches
     return { ...d, alfred, taches }
   }, 'Repoussé à demain.')
