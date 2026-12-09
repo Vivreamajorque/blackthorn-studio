@@ -7,7 +7,7 @@ const { defaultRegime, computeInvoice, nextReference, buildEntry, REGIMES } = re
 
 const WORKSPACE_PATH = 'mi-gestoria/personal/v1/workspace.json'
 const STATE_PATH = 'mi-gestoria/mcp/v1/state.json'
-const CALLBACKS = new Set(['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'])
+const CALLBACKS = new Set(['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback', 'https://agent.meta.ai/api/hatch/oauth/callback'])
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status })
 const origin = () => appOrigin().origin
@@ -58,7 +58,7 @@ function registerClient(body) {
       (body.token_endpoint_auth_method && body.token_endpoint_auth_method !== 'none')) throw fail('Client OAuth invalide.')
   return {
     client_id: sign({ kind: 'client', redirects: [...new Set(body.redirect_uris)], exp: Date.now() + 365 * 86400000 }),
-    client_name: 'Claude', redirect_uris: body.redirect_uris, token_endpoint_auth_method: 'none',
+    client_name: body.redirect_uris.includes('https://agent.meta.ai/api/hatch/oauth/callback') ? 'Muse' : 'Claude', redirect_uris: body.redirect_uris, token_endpoint_auth_method: 'none',
     grant_types: ['authorization_code'], response_types: ['code'],
   }
 }
@@ -74,7 +74,7 @@ function authorize(query) {
 }
 function approve(request) {
   const value = verify(request, 'consent')
-  if (!value) throw fail('Demande expirée. Relance la connexion depuis Claude.', 403)
+  if (!value) throw fail('Demande expirée. Relance la connexion depuis ton agent.', 403)
   const code = sign({ kind: 'code', jti: randomBytes(12).toString('hex'), client_id: value.client_id,
     redirect_uri: value.redirect_uri, challenge: value.challenge, exp: Date.now() + 2 * 60000 })
   const redirect = new URL(value.redirect_uri)
@@ -96,7 +96,7 @@ async function exchange(body, blob) {
 async function authenticate(header, blob) {
   const match = /^Bearer (\S+)$/i.exec(header || '')
   const token = match && verify(match[1], 'access')
-  if (!token) throw fail('Connexion Claude requise.', 401)
+  if (!token) throw fail('Connexion agent requise.', 401)
   const { state } = await readState(blob)
   if (token.gen !== state.gen) throw fail('Connexion révoquée.', 401)
   return token
