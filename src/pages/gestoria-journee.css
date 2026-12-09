@@ -406,3 +406,14 @@ details.j-file[open] > summary::after { transform: rotate(90deg); }
 .j-file .mj-list > li { grid-area: auto !important; }
 .j-file .av-act button:first-child { color: #fff; }
 .j-file .av-ok { color: #fff !important; }
+/* Accueil : une seule première action qui domine, suite immédiate compacte. */
+.j-commence { border: 2px solid var(--mer); padding: 24px; gap: 14px; box-shadow: 0 12px 32px rgba(16, 60, 66, .14); }
+.j-commence h2 { font-size: 1.6rem; margin: 0; letter-spacing: -.02em; }
+.j-raison { margin: 0; color: var(--gris); font-size: 1.02rem; }
+.j-commence .mj-item strong { font-size: 1.22rem; line-height: 1.3; }
+.j-commence .av { border-width: 2px; }
+.j-imminent { margin: 0; background: #fdf0e9; border: 1px solid #f2d3c2; color: #9a3d1f; border-radius: 12px; padding: 10px 14px; font-weight: 650; }
+.j-ensuite-item { display: flex; gap: 12px; align-items: flex-start; }
+.j-ensuite-item > :last-child { flex: 1; min-width: 0; }
+.j-num { flex: none; width: 26px; height: 26px; margin-top: 10px; border-radius: 50%; background: var(--eau-pale); color: var(--mer); font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
+@media (max-width: 640px) { .j-commence { padding: 16px; } .j-commence h2 { font-size: 1.35rem; } }
