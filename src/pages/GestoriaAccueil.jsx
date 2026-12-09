@@ -108,7 +108,7 @@ function Item({ i, canSave, act, onGo, cibles, ici, onDone, onLater, compact }) 
     <button className="acc-check" title={i.auto ? 'C’est fait / écarter' : 'Marquer comme fait'} disabled={!canSave} onClick={() => onDone ? onDone() : act.done(i)} aria-label={'Fait : ' + i.titre} />
     <div className="acc-item" onClick={() => compact ? setOuvert(!ouvert) : aller()} role={compact || i.go || i.lien ? 'button' : undefined} aria-expanded={compact ? ouvert : undefined}>
       {lien && <span className="mj-lien">{lien.client}{lien.projet ? ' · ' + lien.projet : ''}</span>}
-      <strong>{i.titre}</strong>
+      <strong>{i.titre}</strong>{badgesDe(i, crm)}
       {!replie && (i.detail || agent || by) && <small className={'acc-detail' + (plein ? '' : ' court')}>{[i.detail, agent && '→ ' + agent, by && 'préparé par ' + by].filter(Boolean).join(' · ')}</small>}
       {!replie && String(i.detail || '').length > 140 && <button type="button" className="mj-suite" onClick={e => { e.stopPropagation(); setPlein(!plein) }}>{plein ? 'Réduire' : 'Lire la suite'}</button>}
       {i.note && <small className="mj-annot">{replie ? 'Note' : 'Ta note : ' + i.note}</small>}
@@ -556,7 +556,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const sessions = sessionsDuJour({ m, crm, msgs, todayEvents, today })
   const nbValider = (crm.propositions || []).filter(p => p.statut === 'a_valider').length
 
-  return <div className="j">
+  return <><FileAccueil p={{ crm, saveCrm, canSave, onGo, act, m, msgs, today, todayEvents, events, agendaKo, setAgendaTick, priorite, prioItem, prioDone, prioReport, sessions, projets, al, inbox, note, setNote, piece, setPiece, pieceErr, envoi, give, joindre, billed, moisNom, due, pct, avant2027, weekItems, upcomingDays, upcoming, nowHM, newTask, setNewTask, addToday }} />{false && <div className="j">
     <header className="j-top">
       <div className="j-hello">
         <p className="j-date">{(d => d[0].toUpperCase() + d.slice(1))(new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
@@ -638,9 +638,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
             <ul className="mj-list">{[...later, ...m.plus_tard].map(i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} />)}</ul>
           </details>}
         </details>
-      </aside>
-    </div>
-  </div>
+      </aside></div></div>}</>
 }
 
 // Pictogrammes simples, un par agent.
@@ -666,7 +664,7 @@ function Apercu({ p }) {
   if (p.type === 'etapes') return <ol className="av-list">{(x.plan || []).map((e, i) => <li key={i}><strong>{e.periode ? e.periode + ' · ' : ''}{e.titre}</strong>{e.client ? ' · client : ' + e.client : ''}</li>)}</ol>
   return null
 }
-function AValider({ crm, saveCrm, canSave, ids }) {
+function AValider({ crm, saveCrm, canSave, ids, sansTitre }) {
   const [edit, setEdit] = useState({})
   const liste = (crm.propositions || []).filter(p => p.statut === 'a_valider' && (!ids || ids.includes(p.id)))
   if (!liste.length) return null
@@ -674,7 +672,7 @@ function AValider({ crm, saveCrm, canSave, ids }) {
   const valider = p => saveCrm(d => appliquerProposition(d, p.id, edit[p.id] != null ? { texte: edit[p.id] } : {}), 'Validé et publié dans l’espace du client.')
   const refuser = p => saveCrm(d => refuserProposition(d, p.id), 'Écarté.')
   return <section className="av" aria-label="À valider">
-    <h3>À valider <span className="av-n">{liste.length}</span></h3>
+    {!sansTitre && <h3>À valider <span className="av-n">{liste.length}</span></h3>}
     <ul>{liste.map(p => {
       const projet = crm.projets.find(x => x.id === p.projetId)
       const client = crm.clients.find(x => x.id === p.clientId)
@@ -788,5 +786,221 @@ export function GestoriaEquipe({ crm, saveCrm, canSave }) {
           {!x.traite && <button disabled={!canSave} onClick={() => saveCrm(d => ({ ...d, alfred: { ...d.alfred, inbox: d.alfred.inbox.filter(y => y.id !== x.id) } }), 'Retiré.')}>Retirer</button>}
         </li>)}</ul>}
     </section>
+  </div>
+}
+
+// ---------- Nouvel accueil : une seule file ----------
+// À décider (5 max) → À faire maintenant (7 max) → Aujourd’hui → En attente → Plus tard → Terminé récemment.
+// Chaque élément n’apparaît que dans une section : déduplication par identifiant stable,
+// les messages clients et les propositions sont retirés des autres sections.
+function normTitre(x) {
+  return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+// Importance et urgence lisibles séparément, domaine en étiquette (jamais de fausse échéance).
+function badgesDe(i, crm) {
+  const today = todayInSpain()
+  const carte = CARTES.find(c => c.id === carteOf(i, crm ? motsClients(crm) : null))
+  const important = i.quadrant === 'faire' || i.quadrant === 'planifier'
+  const urgent = i.quadrant === 'faire' || i.quadrant === 'deleguer' || !!(i.echeance && i.echeance <= today)
+  const ech = !i.echeance ? '' : i.echeance < today ? 'Échéance dépassée · ' + dateCourte(i.echeance)
+    : i.echeance === today ? 'Pour aujourd’hui' : i.echeance === addDays(today, 1) ? 'Pour demain' : 'Pour le ' + dateCourte(i.echeance)
+  return <span className="mj-badges">
+    {carte && <span className="mj-badge domaine" style={{ '--c': carte.couleur }}>{carte.nom}</span>}
+    <span className={'mj-badge' + (important ? ' important' : '')}>{important ? 'Important' : 'Moins important'}</span>
+    <span className={'mj-badge' + (urgent ? ' urgent' : '')}>{urgent ? 'Urgent' : 'Pas urgent'}</span>
+    {ech && <span className="mj-badge">{ech}</span>}
+  </span>
+}
+
+function SectionFile({ titre, aide, replie, nb, children }) {
+  if (replie) return <details className="j-file"><summary><h2>{titre}</h2>{nb != null && <small>{nb}</small>}</summary>
+    <div className="j-file-body">{children}</div></details>
+  return <section className="j-file"><div className="j-section-head"><h2>{titre}</h2>{aide && <small>{aide}</small>}</div>{children}</section>
+}
+
+function ListeMessages({ msgs, canSave, saveCrm }) {
+  const effacer = x => saveCrm(d => ({ ...d, messages: { ...d.messages, items: (d.messages?.items || []).map(y => y.id === x.id ? { ...y, vu: true } : y) } }), 'Message traité.')
+  return <ul className="cx-msgs">{msgs.map(x => <li key={x.id}>
+    <div><span className={'acc-src s-' + x.source}>{SRC[x.source] || x.source}</span> <strong>{x.sujet}</strong>
+      <small>{x.de}{x.date ? ' · ' + ago(x.date) : ''}</small>{x.apercu && <p>{x.apercu}</p>}</div>
+    <div className="cx-msg-act">{x.lien && <a href={x.lien} target="_blank" rel="noreferrer">Ouvrir</a>}
+      <button disabled={!canSave} onClick={() => effacer(x)}>Traité</button></div>
+  </li>)}</ul>
+}
+function FileAccueil({ p }) {
+  const { crm, saveCrm, canSave, onGo, act, m, msgs, today, todayEvents, events, agendaKo, setAgendaTick,
+    priorite, prioItem, prioDone, prioReport, sessions, projets, al, inbox, note, setNote, piece, setPiece,
+    pieceErr, envoi, give, joindre, billed, moisNom, due, pct, avant2027, weekItems, upcomingDays, upcoming,
+    nowHM, newTask, setNewTask, addToday } = p
+  const [filtre, setFiltre] = useState('tous')
+  const mots = motsClients(crm)
+  const vus = new Set()
+  const garder = liste => liste.filter(i => { const k = String(i.id); if (vus.has(k)) return false; vus.add(k); return true })
+
+  // 1. À décider : propositions à valider, puis messages clients non lus (les plus anciens d’abord).
+  const propositions = (crm.propositions || []).filter(x => x.statut === 'a_valider').slice()
+    .sort((a, b) => String(a.creeLe || a.date || '').localeCompare(String(b.creeLe || b.date || '')) || String(a.titre).localeCompare(String(b.titre)))
+  // Les éléments agrégés « à valider » de la matrice doublent ces propositions : hors de la file.
+  ;[...m.faire, ...m.planifier, ...m.deleguer, ...m.plus_tard].forEach(i => { if (String(i.id).startsWith('auto:valider:')) vus.add(String(i.id)) })
+  const msgsDecider = msgs.filter(x => x.source === 'client').slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  msgsDecider.forEach(x => vus.add('auto:msg:' + x.id))
+  const propsVisibles = propositions.slice(0, 5)
+  const msgsVisibles = msgsDecider.slice(0, Math.max(0, 5 - propsVisibles.length))
+  const propsCachees = propositions.slice(propsVisibles.length)
+  const msgsCaches = msgsDecider.slice(msgsVisibles.length)
+  const nbDecisionsCachees = propsCachees.length + msgsCaches.length
+
+  // 2. À faire maintenant : tri global urgence, échéance, ancienneté. La priorité d’Alfred passe en tête.
+  const poids = { faire: 0, deleguer: 1, planifier: 2, plus_tard: 3 }
+  const tri = (a, b) => (poids[a.quadrant] - poids[b.quadrant])
+    || String(a.echeance || '9999').localeCompare(String(b.echeance || '9999'))
+    || String(a.creeLe || '9999').localeCompare(String(b.creeLe || '9999'))
+    || String(a.titre).localeCompare(String(b.titre))
+  const bientot = addDays(today, 2)
+  let candidats = [...m.faire, ...m.planifier.filter(i => i.echeance && i.echeance <= bientot)]
+  if (prioItem && !candidats.some(i => i.id === prioItem.id)) candidats = [prioItem, ...candidats]
+  candidats = garder(candidats.slice().sort(tri))
+  if (prioItem) candidats = [candidats.find(i => i.id === prioItem.id), ...candidats.filter(i => i.id !== prioItem.id)].filter(Boolean)
+  const prioSynthetique = priorite && !prioItem
+    ? { id: 'prio:' + priorite.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 80), titre: priorite, quadrant: 'faire', auto: true } : null
+  if (prioSynthetique && !vus.has(prioSynthetique.id)) { vus.add(prioSynthetique.id); candidats = [prioSynthetique, ...candidats] }
+
+  // 4. En attente (délégué) et 5. Plus tard : tout le reste, sans doublon avec les sections ouvertes.
+  const enAttente = garder(m.deleguer.slice().sort(tri))
+  const plusTard = garder([...m.planifier, ...m.plus_tard].slice().sort(tri))
+
+  // Les domaines filtrent la file, ils ne créent pas de files concurrentes.
+  const domaines = CARTES.filter(c => candidats.some(i => carteOf(i, mots) === c.id))
+  const fileFiltree = filtre === 'tous' ? candidats : candidats.filter(i => carteOf(i, mots) === filtre)
+  const aFaireVisibles = fileFiltree.slice(0, 7)
+  const aFaireCaches = fileFiltree.slice(7)
+
+  // 6. Terminé récemment : preuve que « C’est fait » a été enregistré (14 derniers jours).
+  const depuis = addDays(today, -14)
+  const faitsTaches = (crm.taches || []).filter(t => t.fait && t.faitLe && t.faitLe >= depuis)
+    .map(t => ({ id: 't:' + t.id, titre: t.titre, le: t.faitLe }))
+  const titresFaits = new Set(faitsTaches.map(x => normTitre(x.titre)))
+  const faitsPrio = (al.prioFaites || []).filter(x => x.le && x.le >= depuis && !titresFaits.has(normTitre(x.texte)))
+    .map((x, k) => ({ id: 'p:' + k + ':' + x.le, titre: x.texte, le: x.le }))
+  const termines = [...faitsTaches, ...faitsPrio].sort((a, b) => String(b.le).localeCompare(String(a.le))).slice(0, 15)
+
+  const estPrio = i => !!((prioItem && i.id === prioItem.id) || (prioSynthetique && i.id === prioSynthetique.id))
+  const ligne = i => <Item key={i.id} i={i} canSave={canSave} act={act} onGo={onGo} compact
+    onDone={estPrio(i) ? prioDone : undefined} onLater={estPrio(i) ? prioReport : undefined} />
+  return <div className="j">
+    <header className="j-top"><div className="j-hello">
+      <p className="j-date">{(d => d[0].toUpperCase() + d.slice(1))(new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+      <h1>{hello()} Amely</h1>
+      <p className="j-sous">Une seule file : décide, fais, puis souffle.</p>
+    </div></header>
+
+    <div className="j-layout"><div className="j-main">
+      <form className="j-alfred j-vide" onSubmit={e => { e.preventDefault(); give() }}
+        onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); joindre(e.dataTransfer.files?.[0]) }}>
+        <Alfred size={40} title="Alfred, ton majordome" />
+        <label className="j-sr" htmlFor="j-give">Vide ta tête</label>
+        <input id="j-give" placeholder="Vide ta tête : une idée, une tâche, un truc perso, une capture…" value={note} onChange={e => setNote(e.target.value)}
+          onPaste={e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); joindre(f) } }} />
+        <label className="j-joindre" title="Joindre un document ou une capture">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3" /></svg>
+          <span className="j-sr">Joindre un document ou une capture</span>
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e => { joindre(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        <button disabled={!canSave || envoi || (!note.trim() && !piece)}>{envoi ? 'Envoi…' : 'Donner à Alfred'}</button>
+        {piece && <span className="j-piece">{piece.name || 'Capture'} <button type="button" onClick={() => setPiece(null)} aria-label="Retirer le document">×</button></span>}
+        {pieceErr && <small className="j-piece-err">{pieceErr}</small>}
+        {inbox.length > 0 && <small>{inbox.length} en cours de classement par Alfred</small>}
+      </form>
+
+      <SectionFile titre="À décider" aide="Ce qui attend ta réponse ou ta validation">
+        {propsVisibles.length === 0 && msgsVisibles.length === 0 && nbDecisionsCachees === 0
+          ? <p className="acc-empty">Rien à décider pour l’instant.</p> : <>
+          {propsVisibles.length > 0 && <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} ids={propsVisibles.map(x => x.id)} sansTitre />}
+          {msgsVisibles.length > 0 && <ListeMessages msgs={msgsVisibles} canSave={canSave} saveCrm={saveCrm} />}
+          {nbDecisionsCachees > 0 && <details className="mj-more"><summary>Voir les {nbDecisionsCachees} autres décisions</summary>
+            {propsCachees.length > 0 && <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} ids={propsCachees.map(x => x.id)} sansTitre />}
+            {msgsCaches.length > 0 && <ListeMessages msgs={msgsCaches} canSave={canSave} saveCrm={saveCrm} />}
+          </details>}
+        </>}
+      </SectionFile>
+
+      <SectionFile titre="À faire maintenant" aide="Commence par le premier">
+        {domaines.length > 1 && <div className="j-filtres" role="group" aria-label="Filtrer par domaine">
+          <button type="button" className={filtre === 'tous' ? 'on' : ''} aria-pressed={filtre === 'tous'} onClick={() => setFiltre('tous')}>Tous</button>
+          {domaines.map(c => <button key={c.id} type="button" className={filtre === c.id ? 'on' : ''} aria-pressed={filtre === c.id}
+            onClick={() => setFiltre(filtre === c.id ? 'tous' : c.id)}>{c.nom} · {candidats.filter(i => carteOf(i, mots) === c.id).length}</button>)}
+        </div>}
+        {aFaireVisibles.length === 0 ? <p className="acc-empty">{filtre === 'tous' ? 'Rien à faire maintenant. Tout est à jour.' : 'Rien à faire maintenant dans ce domaine.'}</p>
+          : <ul className="mj-list">{aFaireVisibles.map(ligne)}</ul>}
+        {aFaireCaches.length > 0 && <details className="mj-more"><summary>Et {aFaireCaches.length} autres, ensuite</summary>
+          <ul className="mj-list">{aFaireCaches.map(ligne)}</ul></details>}
+        <form className="acc-add" onSubmit={e => { e.preventDefault(); addToday() }}>
+          <input placeholder="Ajouter une tâche à faire maintenant" value={newTask} onChange={e => setNewTask(e.target.value)} aria-label="Nouvelle tâche" />
+          <button disabled={!canSave || !newTask.trim()}>Ajouter</button>
+        </form>
+      </SectionFile>
+      <section className="j-file"><div className="j-section-head"><h2>Aujourd’hui</h2>
+        <button type="button" className="mgc-link j-agenda-lien" onClick={() => onGo('agenda')}>Ouvrir l’agenda</button></div>
+        {agendaKo && <p className="acc-empty j-agenda-ko">Ton agenda ne répond pas pour l’instant. <button type="button" onClick={() => setAgendaTick(t => t + 1)}>Réessayer</button></p>}
+        {events === null ? <p className="acc-empty">Chargement de ton agenda…</p>
+          : agendaKo && todayEvents.length === 0 ? null
+          : todayEvents.length === 0 ? <p className="acc-empty">Aucun rendez-vous. Journée libre pour avancer.</p>
+          : <ol className="j-tl">{todayEvents.map((e, k) => {
+              const passe = !e.allDay && (e.end || e.start).slice(11, 16) < nowHM
+              const showNow = !e.allDay && !passe && (k === 0 || (todayEvents[k - 1].allDay || (todayEvents[k - 1].end || todayEvents[k - 1].start).slice(11, 16) < nowHM))
+              return <React.Fragment key={e.id}>
+                {showNow && <li className="j-now" aria-label="Maintenant"><span>{nowHM}</span></li>}
+                <li className={'t-' + e.type + (passe ? ' passe' : '')}>
+                  <span className="j-h">{e.allDay ? 'Journée' : e.start.slice(11, 16)}</span>
+                  <span className="j-ev"><strong>{e.title}</strong>{e.lieu && !/^https?:/.test(e.lieu) && <small>{e.lieu}</small>}
+                    {e.apprenantId && <button type="button" className="j-prepa" onClick={() => onGo('livementor', e.apprenantId)}>Fiche prépa</button>}</span>
+                </li></React.Fragment>
+            })}</ol>}
+      </section>
+
+      <SectionFile titre="En attente" replie nb={enAttente.length + inbox.length}>
+        {enAttente.length === 0 && inbox.length === 0 ? <p className="acc-empty">Rien en attente.</p> : <>
+          {inbox.length > 0 && <ul className="j-fait">{inbox.map(x => <li key={x.id}><span aria-hidden="true">…</span>
+            <span>{x.texte || 'Document confié à Alfred'}</span><small>chez Alfred · {ago(x.date)}</small></li>)}</ul>}
+          {enAttente.length > 0 && <ul className="mj-list">{enAttente.map(ligne)}</ul>}
+        </>}
+      </SectionFile>
+
+      <SectionFile titre="Plus tard" replie nb={plusTard.length}>
+        {plusTard.length === 0 ? <p className="acc-empty">Rien pour plus tard.</p>
+          : <ul className="mj-list">{plusTard.map(ligne)}</ul>}
+      </SectionFile>
+
+      <SectionFile titre="Terminé récemment" replie nb={termines.length}>
+        {termines.length === 0
+          ? <p className="acc-empty">Rien de terminé ces deux dernières semaines. Quand tu cliques « C’est fait », ça apparaîtra ici.</p>
+          : <ul className="j-fait">{termines.map(x => <li key={x.id}><span className="ok" aria-hidden="true">✓</span>
+              <span>{x.titre}</span><small>fait {ago(x.le)}</small></li>)}</ul>}
+      </SectionFile>
+
+      <details className="j-tout">
+        <summary>Hors de la file : domaines, blocs, semaine, rapport d’Alfred, chiffres</summary>
+        <button className="j-chiffres" onClick={() => onGo('pilotage')} title="Voir le pilotage">
+          <span>{money(billed)} facturés en {moisNom}</span>
+          {due > 0 && <span className="warn">{money(due)} à encaisser</span>}
+          <span>{avant2027 ? 'Rythme 2027' : 'Objectif 2027'} : {pct} %</span>
+        </button>
+        <MaJournee sessions={sessions} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} today={today} todayEvents={todayEvents} majLe={al.majLe} sauf={priorite ? prioItem?.id : undefined} />
+        <Cartes m={m} crm={crm} saveCrm={saveCrm} canSave={canSave} act={act} onGo={onGo} msgs={msgs} projets={projets} today={today} />
+        <details className="j-panel j-semaine">
+          <summary><h2>Cette semaine</h2><small>{weekItems.length}</small></summary>
+          {weekItems.length === 0 ? <p className="acc-empty">Rien de daté cette semaine.</p> :
+            <ul className="j-week">{upcomingDays.map(d => <li key={d}>
+              <span className="j-day">{(t => t[0].toUpperCase() + t.slice(1))(dayLabel(d, today))}</span>
+              <ul>{upcoming[d].map((x, k) => <li key={k} className={x.kind === 'ev' ? 't-' + x.e.type : 't-task'}>
+                <span className="j-h">{x.kind === 'ev' ? (x.e.allDay ? 'Journée' : x.e.start.slice(11, 16)) : 'Tâche'}</span>
+                <span>{x.kind === 'ev' ? x.e.title : x.i.titre}</span></li>)}</ul>
+            </li>)}</ul>}
+        </details>
+        {al.brief && <p className="j-brief-plat">{al.brief}</p>}
+        {al.rapport && <ul className="j-rapport-plat">{al.rapport.split('\n').filter(l => l.trim()).map((l, k) => { const [t, ...r] = l.split(' : '); return <li key={k}>{r.length ? <><b>{t.replace(/^[-•]\s*/, '')}</b> {r.join(' : ')}</> : l}</li> })}</ul>}
+      </details>
+    </div></div>
   </div>
 }
