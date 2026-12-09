@@ -489,7 +489,7 @@ async function callTool(name, args, blob) {
         if (x.type === 'reponse_question' && !p.questions.some(q => q.id === x.question_id)) throw fail('Question introuvable : prends le question_id donné par lire_espaces.')
         const payload = { questionId: x.question_id, texte: x.texte, titre: x.type === 'creneaux' ? (x.titre || 'Visio') : x.titre, date: x.date, lien: x.lien, dates: x.dates, actions: x.actions, plan: x.plan }
         if (x.type === 'compte_rendu') payload.titre = x.titre
-        const doublon = list.some(q => q.statut === 'a_valider' && q.projetId === p.id && q.type === x.type && (x.type === 'reponse_question' ? q.payload?.questionId === x.question_id : q.titre === x.titre))
+        const doublon = list.some(q => q.projetId === p.id && q.type === x.type && (x.type === 'reponse_question' ? q.payload?.questionId === x.question_id : q.titre === x.titre))
         if (doublon) { ignorees++; continue }
         list.unshift({ id: 'prp_' + randomBytes(6).toString('hex'), agent: args.agent, type: x.type, clientId: p.clientId, projetId: p.id, titre: String(x.titre).slice(0, 200), payload, statut: 'a_valider', creeLe: nowParis() })
         ajoutees++
@@ -501,7 +501,7 @@ async function callTool(name, args, blob) {
   if (name === 'alfred_classer') {
     const d = today()
     const traites = new Map((args.traites || []).map(x => [x.id, x.resultat || '']))
-    const { tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
+    const { tacheEnDouble, memeTitre } = await import('../src/lib/gestoria-matrice.mjs')
     let taches = (args.taches || []).map(t => newTache(t, d)), doublons = 0
     await updateCrm(blob, c => {
       const a = c.alfred || {}
@@ -511,7 +511,7 @@ async function callTool(name, args, blob) {
       doublons = taches.length - garde.length; taches = garde
       return { ...c, taches: [...(c.taches || []), ...taches],
         alfred: { ...a, inbox: (a.inbox || []).map(x => traites.has(x.id) ? { ...x, traite: true, resultat: String(traites.get(x.id)).slice(0, 500) } : x),
-          ...(args.priorite != null && { priorite: String(args.priorite).slice(0, 300) }), ...(args.brief != null && { brief: String(args.brief).slice(0, 3000) }), ...(args.rapport != null && { rapport: String(args.rapport).slice(0, 6000) }), ...(args.cartes && typeof args.cartes === 'object' && { cartes: { ...(a.cartes || {}), ...Object.fromEntries(Object.entries(args.cartes).map(([k, v]) => [k, String(v || '').slice(0, 600)])) } }),
+          ...(args.priorite != null && { priorite: (a.prioFaites || []).some(p => memeTitre(p.texte, args.priorite)) ? '' : String(args.priorite).slice(0, 300) }), ...(args.brief != null && { brief: String(args.brief).slice(0, 3000) }), ...(args.rapport != null && { rapport: String(args.rapport).slice(0, 6000) }), ...(args.cartes && typeof args.cartes === 'object' && { cartes: { ...(a.cartes || {}), ...Object.fromEntries(Object.entries(args.cartes).map(([k, v]) => [k, String(v || '').slice(0, 600)])) } }),
           ...((!args.agent || args.agent.id === 'alfred') && { majLe: nowParis() }),
           ...(Array.isArray(args.appris) && args.appris.length && (!args.agent || args.agent.id === 'alfred') && { profil: args.appris.map(t => String(t || '').trim().slice(0, 300)).reduce((l, t) => t && !l.some(p => p.texte.toLowerCase() === t.toLowerCase()) ? [...l, { id: 'apr_' + randomBytes(6).toString('hex'), texte: t, le: d }] : l, a.profil || []).slice(-80) }) },
         agents: { ...(c.agents || {}), ...((!args.agent || args.agent.id === 'alfred') && { alfred: { ...(c.agents?.alfred || {}), majLe: nowParis() } }),
@@ -602,7 +602,7 @@ async function callTool(name, args, blob) {
     const d = today()
     let found = false
     await updateCrm(blob, c => {
-      if (String(args.id).startsWith('auto:')) { found = true; return { ...c, alfred: { ...(c.alfred || {}), ecartes: { ...(c.alfred?.ecartes || {}), [args.id]: d } } } }
+      if (String(args.id).startsWith('auto:')) { found = true; const msgId = String(args.id).startsWith('auto:msg:') ? String(args.id).slice(9) : ''; return { ...c, messages: msgId ? { ...c.messages, items: (c.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : c.messages, alfred: { ...(c.alfred || {}), ecartes: { ...(c.alfred?.ecartes || {}), [args.id]: d } } } }
       return { ...c, taches: (c.taches || []).map(t => t.id === args.id ? (found = true, { ...t, fait: true, faitLe: d }) : t) }
     })
     if (!found) throw fail('Tâche introuvable.')
