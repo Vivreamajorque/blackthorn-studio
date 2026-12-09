@@ -24,7 +24,7 @@ module.exports = async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, MCP-Protocol-Version, Accept')
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     if (req.method === 'OPTIONS') return res.status(204).end()
-    if (req.headers?.origin && ![mcp.origin(), 'https://claude.ai', 'https://claude.com'].includes(req.headers.origin)) {
+    if (req.headers?.origin && ![mcp.origin(), 'https://claude.ai', 'https://claude.com', 'https://agent.meta.ai'].includes(req.headers.origin)) {
       return res.status(403).json({ error: 'Origine non autorisée.' })
     }
     const resourceMetadataUrl = mcp.origin() + '/.well-known/oauth-protected-resource/api/gestoria-mcp'
@@ -48,7 +48,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method !== 'POST') {
       res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="' + resourceMetadataUrl + '"')
-      return res.status(req.method === 'GET' ? 401 : 405).json({ error: 'Connexion Claude requise.' })
+      return res.status(req.method === 'GET' ? 401 : 405).json({ error: 'Connexion agent requise.' })
     }
     await mcp.authenticate(req.headers?.authorization, blob)
     const message = req.body
