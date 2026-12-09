@@ -142,7 +142,7 @@ function cleanProspect(p) {
 const MSG_SOURCES = ['livementor', 'malt', 'client', 'autre']
 function cleanMessages(m) {
   m = m && typeof m === 'object' ? m : {}
-  const items = (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 60).map(x => ({
+  const items = (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 200).map(x => ({
     id: str(x.id, 200) || newId('msg'), source: oneOf(x.source, MSG_SOURCES, 'autre'), de: str(x.de, 120), sujet: str(x.sujet, 200),
     apercu: str(x.apercu, 400), date: str(x.date, 25).match(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/) ? str(x.date, 25) : '',
     lien: /^https:\/\//.test(str(x.lien)) ? str(x.lien, 500) : '', clientId: id(x.clientId) || '', vu: x.vu === true,
@@ -153,16 +153,16 @@ function cleanMessages(m) {
 // Accueil : tâches de la matrice d'Eisenhower, Alfred (majordome) et état des agents.
 const QUADRANTS = ['faire', 'planifier', 'deleguer', 'plus_tard']
 function cleanTaches(t) {
-  return (Array.isArray(t) ? t : []).filter(x => x && str(x.titre).trim()).slice(0, 300).map(x => ({
+  return (Array.isArray(t) ? t : []).filter(x => x && str(x.titre).trim()).slice(-1000).map(x => ({
     id: id(x.id) || newId('tac'), titre: str(x.titre, 200).trim(), detail: str(x.detail, 1500), quadrant: oneOf(x.quadrant, QUADRANTS, 'planifier'),
     echeance: date(x.echeance), fait: x.fait === true, faitLe: date(x.faitLe), source: oneOf(x.source, ['moi', 'alfred'], 'moi'),
     domaine: str(x.domaine, 30), clientId: id(x.clientId) || '', note: str(x.note, 1000).trim(), creeLe: date(x.creeLe) || new Date().toISOString().slice(0, 10),
-  })).filter(x => !x.fait || !x.faitLe || x.faitLe >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10))
+  })).filter(x => !x.fait || !x.faitLe || x.faitLe >= new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10))
 }
 function cleanAlfred(a) {
   a = a && typeof a === 'object' ? a : {}
   // Jusqu'à 2 000 éléments : au-delà de 200, les plus anciens « C'est fait » étaient oubliés et les éléments revenaient.
-  const map = (o, f, n = 2000) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(-n).filter(([k]) => k.length <= 260 && !/[\u0000-\u001f]/.test(k)).map(([k, v]) => [k, f(v)]).filter(([, v]) => v))
+  const map = (o, f, n = 5000) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(-n).filter(([k]) => k.length <= 260 && !/[\u0000-\u001f]/.test(k)).map(([k, v]) => [k, f(v)]).filter(([, v]) => v))
   return {
     priorite: str(a.priorite, 300), brief: str(a.brief, 3000), rapport: str(a.rapport, 6000), majLe: str(a.majLe, 25),
     cartes: Object.fromEntries(['clients', 'atelier', 'messages', 'compta', 'developper', 'livementor', 'perso'].map(k => [k, str(a.cartes && a.cartes[k], 600)]).filter(([, v]) => v)),
@@ -184,9 +184,9 @@ function cleanAlfred(a) {
     // Éléments automatiques repoussés : cachés jusqu'à la date indiquée.
     reportes: map(a.reportes, v => date(v)),
     // Priorités du jour cochées « C'est fait » dans l'encart d'Alfred.
-    prioFaites: (Array.isArray(a.prioFaites) ? a.prioFaites : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le) })),
+    prioFaites: (Array.isArray(a.prioFaites) ? a.prioFaites : []).filter(x => x && str(x.texte).trim()).slice(-500).map(x => ({ texte: str(x.texte, 300), le: date(x.le) })),
     // « Repousser à demain » depuis l'encart D'abord : la priorité disparaît jusqu'à la date « au ».
-    prioReportees: (Array.isArray(a.prioReportees) ? a.prioReportees : []).filter(x => x && str(x.texte).trim()).slice(-30).map(x => ({ texte: str(x.texte, 300), le: date(x.le), au: date(x.au) })),
+    prioReportees: (Array.isArray(a.prioReportees) ? a.prioReportees : []).filter(x => x && str(x.texte).trim()).slice(-500).map(x => ({ texte: str(x.texte, 300), le: date(x.le), au: date(x.au) })),
   }
 }
 const AGENT_KEYS = ['alfred', 'courrier', 'clients', 'commercial', 'communication', 'compta', 'plateformes', 'atelier']
@@ -203,7 +203,7 @@ function cleanPayload(type, x) {
   return {}
 }
 function cleanPropositions(list, projetIds) {
-  return (Array.isArray(list) ? list : []).filter(x => x && PROP_TYPES.includes(x.type) && projetIds.has(x.projetId)).slice(0, 150).map(x => ({
+  return (Array.isArray(list) ? list : []).filter(x => x && PROP_TYPES.includes(x.type) && projetIds.has(x.projetId)).slice(0, 500).map(x => ({
     id: id(x.id) || newId('prp'), agent: oneOf(x.agent, AGENT_KEYS, 'clients'), type: x.type, clientId: str(x.clientId, 64), projetId: x.projetId,
     titre: str(x.titre, 200), payload: cleanPayload(x.type, x.payload), statut: oneOf(x.statut, ['a_valider', 'validee', 'refusee'], 'a_valider'),
     creeLe: str(x.creeLe, 25), traiteLe: str(x.traiteLe, 25),
