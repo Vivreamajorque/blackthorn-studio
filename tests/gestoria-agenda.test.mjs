@@ -57,6 +57,32 @@ test('flux d’abonnement : seulement avec le bon lien, une fois le lien enregis
   assert.match(r.body, /X-WR-CALNAME:Le QG/)
 })
 
+test('flux ICS : pas de doublon entre prochainRdv et la visio importée « Le QG »', async () => {
+  const crm = seedCrm()
+  const demain = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const debut = demain + 'T15:00'
+  const projet = crm.projets[0]
+  const client = crm.clients.find(c => c.id === projet.clientId)
+  client.nom = 'Vanessa'
+  projet.nom = 'Projet test'
+  projet.prochainRdv = debut
+  projet.lienVisio = 'https://meet.example.com/visio'
+  crm.agenda.importes = [{
+    id: 'visio-' + projet.id + '-' + debut,
+    source: 'Le QG',
+    titre: 'Visio Vanessa · Projet test',
+    debut,
+    fin: demain + 'T16:00',
+    lieu: projet.lienVisio,
+  }]
+  agenda.blobForTests = fakeBlob({ [CRM_PATH]: crm })
+  const r = await call({ query: { feed: crm.agenda.feedToken } })
+  assert.equal(r.status, 200)
+  assert.ok(r.body.includes('SUMMARY:Visio Vanessa · Projet test'))
+  assert.ok(!r.body.includes('SUMMARY:Rendez-vous Vanessa · Projet test'))
+  assert.equal(r.body.split('Vanessa · Projet test').length - 1, 1, 'un seul événement pour la visio')
+})
+
 test('agenda Google : récurrences, exceptions, LiveMentor reconnu', () => {
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:a', 'SUMMARY:Visio LiveMentor', 'DTSTART:20261103T090000Z', 'DTEND:20261103T100000Z',
     'RRULE:FREQ=WEEKLY;COUNT=6', 'EXDATE:20261124T090000Z', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:b', 'SUMMARY:Annulé', 'STATUS:CANCELLED', 'DTSTART:20261125T090000Z', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
