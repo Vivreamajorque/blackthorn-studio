@@ -472,14 +472,14 @@ async function callTool(name, args, blob) {
       const t = newTache({ ...args, quadrant: args.quadrant || 'planifier' }, d)
       const { tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
       let double = false
-      await updateCrm(blob, c => (double = tacheEnDouble(t.titre, c.taches, d)) ? c : ({ ...c, taches: [...(c.taches || []), t] }))
+      await updateCrm(blob, c => (double = tacheEnDouble(t.titre, c.taches, d, args.echeance || null)) ? c : ({ ...c, taches: [...(c.taches || []), t] }))
       if (double) return { tache_creee: false, raison: 'Cette tâche existe déjà, ou Amely l’a faite il y a moins de 14 jours : ne la recrée pas.' }
       return { tache_creee: true, id: t.id, titre: t.titre, quadrant: t.quadrant }
     }
     await updateCrm(blob, c => ({ ...c, alfred: { ...(c.alfred || {}), inbox: [...(c.alfred?.inbox || []), { id: 'inb_' + randomBytes(6).toString('hex'), date: nowParis(), texte: String(args.texte).slice(0, 3000), traite: false }] } }))
     return { note_dans_la_boite_d_alfred: true }
   }
-  if (name === 'proposer') {
+  if (name === 'proposer') { const { memeIntention, propositionExpiree, tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
     let ajoutees = 0, ignorees = 0
     await updateCrm(blob, c => {
       const list = [...(c.propositions || [])]
@@ -490,7 +490,7 @@ async function callTool(name, args, blob) {
         const payload = { questionId: x.question_id, texte: x.texte, titre: x.type === 'creneaux' ? (x.titre || 'Visio') : x.titre, date: x.date, lien: x.lien, dates: x.dates, actions: x.actions, plan: x.plan }
         if (x.type === 'compte_rendu') payload.titre = x.titre
         const doublon = list.some(q => q.projetId === p.id && q.type === x.type && (x.type === 'reponse_question' ? q.payload?.questionId === x.question_id : q.titre === x.titre))
-        if (doublon) { ignorees++; continue }
+        if (doublon || propositionExpiree({ payload }, today()) || tacheEnDouble(payload.titre, c.taches, today())) { ignorees++; continue }
         list.unshift({ id: 'prp_' + randomBytes(6).toString('hex'), agent: args.agent, type: x.type, clientId: p.clientId, projetId: p.id, titre: String(x.titre).slice(0, 200), payload, statut: 'a_valider', creeLe: nowParis() })
         ajoutees++
       }
@@ -501,17 +501,17 @@ async function callTool(name, args, blob) {
   if (name === 'alfred_classer') {
     const d = today()
     const traites = new Map((args.traites || []).map(x => [x.id, x.resultat || '']))
-    const { tacheEnDouble, memeTitre } = await import('../src/lib/gestoria-matrice.mjs')
+    const { tacheEnDouble, memeIntention } = await import('../src/lib/gestoria-matrice.mjs')
     let taches = (args.taches || []).map(t => newTache(t, d)), doublons = 0
     await updateCrm(blob, c => {
       const a = c.alfred || {}
       // Pas de doublon : ni une tâche déjà ouverte, ni une tâche cochée « C'est fait » il y a moins de 14 jours.
       const garde = []
-      for (const t of taches) if (!tacheEnDouble(t.titre, [...(c.taches || []), ...garde], d)) garde.push(t)
+      for (const t of taches) if (!tacheEnDouble(t.titre, [...(c.taches || []), ...garde], d, t.echeance || null)) garde.push(t)
       doublons = taches.length - garde.length; taches = garde
       return { ...c, taches: [...(c.taches || []), ...taches],
         alfred: { ...a, inbox: (a.inbox || []).map(x => traites.has(x.id) ? { ...x, traite: true, resultat: String(traites.get(x.id)).slice(0, 500) } : x),
-          ...(args.priorite != null && { priorite: (a.prioFaites || []).some(p => memeTitre(p.texte, args.priorite)) ? '' : String(args.priorite).slice(0, 300) }), ...(args.brief != null && { brief: String(args.brief).slice(0, 3000) }), ...(args.rapport != null && { rapport: String(args.rapport).slice(0, 6000) }), ...(args.cartes && typeof args.cartes === 'object' && { cartes: { ...(a.cartes || {}), ...Object.fromEntries(Object.entries(args.cartes).map(([k, v]) => [k, String(v || '').slice(0, 600)])) } }),
+          ...(args.priorite != null && { priorite: (a.prioFaites || []).some(p => memeIntention(p.texte, args.priorite)) ? '' : String(args.priorite).slice(0, 300) }), ...(args.brief != null && { brief: String(args.brief).slice(0, 3000) }), ...(args.rapport != null && { rapport: String(args.rapport).slice(0, 6000) }), ...(args.cartes && typeof args.cartes === 'object' && { cartes: { ...(a.cartes || {}), ...Object.fromEntries(Object.entries(args.cartes).map(([k, v]) => [k, String(v || '').slice(0, 600)])) } }),
           ...((!args.agent || args.agent.id === 'alfred') && { majLe: nowParis() }),
           ...(Array.isArray(args.appris) && args.appris.length && (!args.agent || args.agent.id === 'alfred') && { profil: args.appris.map(t => String(t || '').trim().slice(0, 300)).reduce((l, t) => t && !l.some(p => p.texte.toLowerCase() === t.toLowerCase()) ? [...l, { id: 'apr_' + randomBytes(6).toString('hex'), texte: t, le: d }] : l, a.profil || []).slice(-80) }) },
         agents: { ...(c.agents || {}), ...((!args.agent || args.agent.id === 'alfred') && { alfred: { ...(c.agents?.alfred || {}), majLe: nowParis() } }),
