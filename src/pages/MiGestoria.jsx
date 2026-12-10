@@ -14,12 +14,11 @@ import { contributionInputs } from '../lib/gestoria-quarter-estimates.mjs'
 import { dossierFor, isComplete } from '../lib/gestoria-dashboard.mjs'
 import { useGestoriaWorkspace } from '../lib/gestoria-workspace'
 import { useCrm } from '../lib/gestoria-crm'
-import AlfredChat from '../components/AlfredChat'
 import GestoriaClients from './GestoriaClients'
 import GestoriaProspection from './GestoriaProspection'
 import GestoriaPilotage from './GestoriaPilotage'
 import GestoriaAgenda from './GestoriaAgenda'
-import GestoriaAccueil, { GestoriaEquipe } from './GestoriaAccueil'
+import GestoriaAccueil from './GestoriaAccueil'
 import GestoriaLivementor from './GestoriaLivementor'
 import GestoriaInstagram from './GestoriaInstagram'
 
@@ -36,7 +35,6 @@ const NAV = [
   ['overview', 'Compta', 'M4 4h16v16H4zM4 9h16M9 9v11m4-7h4m-4 3h4', ['overview', 'finance', 'payments', 'tasks', 'pilotage', 'archives']],
   ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes']],
   ['agenda', 'Agenda', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', ['agenda']],
-  ['equipe', 'Équipe', 'M12 4a3 3 0 100 6 3 3 0 000-6zM6 20v-1a6 6 0 0112 0v1M4 9a2 2 0 100 4M20 9a2 2 0 110 4', ['equipe']],
 ]
 const SUBTABS = {
   clients: [['clients', 'Clients'], ['livementor', 'LiveMentor']],
@@ -398,7 +396,6 @@ export default function MiGestoria() {
         onGo={next => { if (next === 'finance') openDossier('independent', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}
     {tab === 'livementor' && crmState.loadState === 'ready' && <GestoriaLivementor crm={crmState.crm} openId={apprenantToOpen} />}
     {['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes'].includes(tab) && <GestoriaInstagram section={tab} />}
-    {tab === 'equipe' && crmState.loadState === 'ready' && <GestoriaEquipe crm={crmState.crm} entries={data.entries} saveCrm={crmState.save} canSave={!crmState.saving} />}
     {tab === 'accueil' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaAccueil entries={data.entries} crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={(next, clientId, facturer) => { if (next === 'tasks') openDossier('independent', 'tasks', 'declarations', true); else if (next === 'finance') openDossier('independent', 'finance'); else if (next === 'livementor') { setApprenantToOpen(clientId || null); setTab('livementor') } else { setClientToOpen(next === 'clients' && clientId ? clientId : null); setInvoiceToOpen(next === 'clients' && clientId && facturer ? facturer : null); setTab(next) } window.scrollTo(0, 0) }} />}
@@ -494,6 +491,5 @@ export default function MiGestoria() {
       {feedback?.scope === scope && <p role="status" style={muted}>{feedback.text}</p>}
     </section>
     </>}
-    <AlfredChat />
   </main>
 }

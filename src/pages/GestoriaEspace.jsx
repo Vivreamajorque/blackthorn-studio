@@ -137,7 +137,7 @@ function Accueil({ view, project, first, busy, send, go, aSigner, token }) {
 <ProchaineVisio project={project} visio={visio} libres={libres} first={first} busy={busy} send={send} token={token} />
 
     <section className="esp-card">
-      <div className="esp-between"><h2>Ce que j’attends de toi</h2>{todo.length > 0 && <span className="esp-muted">{todo.length} à faire</span>}</div>
+      <div className="esp-between"><h2>Actions attendues de toi (datées)</h2>{todo.length > 0 && <span className="esp-muted">{todo.length} à faire</span>}</div>
       {todo.length === 0 ? <p className="esp-muted">Rien pour l’instant. Profites-en.</p> :
         <ul className="esp-checks">{todo.slice(0, 3).map(a => <ActionCheck key={a.id} a={a} busy={busy} send={send} />)}</ul>}
       {todo.length > 3 && <button className="esp-link" onClick={() => go('actions')}>Voir mes {todo.length} actions</button>}

@@ -3,7 +3,8 @@ import { money, uid, toCents, fromCents, clientInvoices, baseCents, devisBase, c
 import { formatDate, todayInSpain } from '../lib/gestoria-calendar.mjs'
 import DevisTab from './GestoriaDevis'
 import { printDocument, missingForInvoice, adresseClient } from '../lib/gestoria-documents.mjs'
-import { lienEspace } from '../lib/espace-url.mjs'
+import { lienEspace, lienApercuEspace } from '../lib/espace-url.mjs'
+import FicheClienteResume from './FicheClienteResume.jsx'
 import './gestoria-clients.css'
 
 export const PROJECT_STATUS = {
@@ -789,14 +790,15 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
         <div className="mgc-muted">{[client.raisonSociale !== client.nom && client.raisonSociale, client.pays, client.nif, client.tarifJourCents ? money(client.tarifJourCents) + ' / jour' : '', client.canal && 'arrivé via ' + client.canal].filter(Boolean).join(' · ')}</div>
       </div></div>
       <div className="fc-head-act">
-        <a className="fc-btn" href={link} target="_blank" rel="noopener noreferrer">Ouvrir son espace ↗</a>
+        <a className="fc-btn" href={lienApercuEspace(client.portalToken)} target="_blank" rel="noopener noreferrer">Voir son espace (aperçu) ↗</a>
         <button className="fc-btn" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Lien copié ✓' : 'Copier son lien'}</button>
         <button className="fc-btn" disabled={!canSave} onClick={() => setEditClient(true)}>Modifier la fiche</button>
         <button className="fc-btn fc-btn-main" disabled={!canSave} onClick={() => setInvoiceFor({})}>+ Facture</button>
       </div>
     </section>
     <AFacturer client={client} crm={crm} invoices={invoices} canSave={canSave} onInvoice={x => setInvoiceFor(x)} />
-    <ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
+    <FicheClienteResume client={client} projects={(crm.projets || []).filter(p => p.clientId === client.id)} messages={(crm.messages || []).filter(m => m.clientId === client.id)} />
+<ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
       onTab={t => { setTab(t); setTimeout(() => document.getElementById('mgc-tabs')?.scrollIntoView({ behavior: 'smooth' }), 0) }}
       onIndicateurs={() => setEditIndic(true)} />
     <div className="mgc-tabs fc-tabs" id="mgc-tabs" role="tablist">

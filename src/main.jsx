@@ -140,7 +140,7 @@ if (espace) {
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'Mon espace')
   document.querySelector('link[rel="manifest"]')?.remove()
 }
-if (espace && REDIRECTION_ACTIVE && ANCIENS_HOSTS.includes(window.location.hostname)) {
+if (espace && !window.location.search.includes('apercu=1') && REDIRECTION_ACTIVE && ANCIENS_HOSTS.includes(window.location.hostname)) {
   window.location.replace('https://' + ESPACE_HOST + window.location.pathname + window.location.search + window.location.hash)
 } else {
   createRoot(document.getElementById('root')).render(espace ? <GestoriaEspace token={espace[1]} /> : <App />)

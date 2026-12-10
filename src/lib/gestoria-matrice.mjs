@@ -172,6 +172,9 @@ export function lienDe(i, crm) {
 // Matrice complète : automatiques (moins les écartés, avec les déplacements) + tâches.
 // Un élément automatique qui a déjà sa tâche (ouverte ou faite) n'apparaît pas en double.
 export function matrice({ entries, crm, today, lm = null }) {
+  // Reset 10 déc. 2026 : génération automatique des relances désactivée (réversible).
+  // Les données métier restent intactes ; Muse reconstruira la file.
+  return Object.fromEntries(QUADRANTS.map(q => [q.id, []]))
   const al = crm.alfred || {}
   const notes = al.notes || {}
   const items = autoItems({ entries, crm, today, lm })
