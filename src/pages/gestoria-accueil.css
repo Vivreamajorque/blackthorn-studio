@@ -413,3 +413,12 @@
 .qg-mail .qg-liste { margin-top: 12px; }
 @media (max-width: 1020px) { .qg-grille { grid-template-columns: 1fr; } .qg-hero-chiffres { grid-template-columns: repeat(2, minmax(110px, 1fr)); } }
 @media (max-width: 640px) { .qg-home { padding: 16px 14px 36px; } .qg-hero { padding: 24px 20px; } .qg-card { padding: 18px; } .qg-rythme { grid-template-columns: 1fr; } .qg-timeline-zone { left: 48px; } }
+
+.qg-hero h1 { color: #fff; }
+.qg-liste li { flex-wrap: wrap; }
+.qg-liste-texte { flex: 1 1 170px; }
+.qg-quand { margin-left: auto; }
+
+
+
+
