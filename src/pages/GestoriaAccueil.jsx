@@ -40,7 +40,7 @@ function useActions(crm, saveCrm, today) {
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, quadrant: q } : t) })),
     done: item => saveCrm(d => {
       const al = d.alfred || {}; const msgId = item.auto && String(item.id).startsWith('auto:msg:') ? String(item.id).slice(9) : ''; return { ...d,
-      alfred: item.auto ? { ...al, ecartes: { ...al.ecartes, [item.id]: today } } : al,         messages: msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages,         propositions: fermerRepresentationsLiees(d, item.titre || item.sujet || '', today).propositions, taches: fermerRepresentationsLiees({ ...d, taches: item.auto ? d.taches : (d.taches || []).map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }     }, item.auto ? 'C’est noté.' : 'Bravo, c’est fait.'),
+      alfred: item.auto ? { ...al, ecartes: { ...al.ecartes, [item.id]: today } } : al,         messages: msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages,         propositions: fermerRepresentationsLiees(d, item.titre || item.sujet || '', today).propositions, taches: fermerRepresentationsLiees({ ...d, taches: item.auto ? d.taches : (d.taches || []).map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }, item.titre || item.sujet || '', today).taches }     }, item.auto ? 'C’est noté.' : 'Bravo, c’est fait.'),
     // Repousser à demain : une tâche passe à demain (rien n'est coché), un élément automatique se cache jusqu'à demain.
     repousser: item => {
       const demain = addDays(today, 1)
