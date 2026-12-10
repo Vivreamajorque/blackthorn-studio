@@ -14,6 +14,19 @@ async function entriesOf(blob) {
   } catch { return [] }
 }
 
+// Une visio réservée depuis l'espace client existe en double : prochainRdv sur le projet
+// (événement « Rendez-vous … ») et événement importé « Visio … » (source « Le QG », avec le lien).
+// On garde la représentation « Visio … » et on écarte l'autre, sans toucher aux données stockées.
+const sansPrefixeRdv = titre => String(titre || '').replace(/^(?:Rendez-vous|Visio) /, '')
+function sansDoublonVisio(events, importes) {
+  const visios = (importes || []).filter(e => e && e.source === 'Le QG')
+  if (!visios.length) return events
+  return events.filter(e => !(
+    String(e.id || '').startsWith('rdv-') &&
+    visios.some(v => String(v.debut || '').slice(0, 16) === e.start && sansPrefixeRdv(v.titre) === sansPrefixeRdv(e.title))
+  ))
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store')
   res.setHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -32,7 +45,7 @@ module.exports = async function handler(req, res) {
       res.setHeader('Content-Disposition', 'inline; filename="le-qg.ics"')
       const own = (crm.agenda.importes || []).filter(e => e.source === 'Le QG' && e.debut.slice(0, 10) >= from && e.debut.slice(0, 10) <= to)
         .map(e => ({ id: 'rdv-qg-' + e.id.replace(/[^A-Za-z0-9_-]/g, ''), type: 'perso', title: e.titre, start: e.debut, end: e.fin, allDay: e.journee }))
-      return res.status(200).send(toIcs([...qgEvents(crm, await entriesOf(blob), from, to), ...own]))
+      return res.status(200).send(toIcs([...sansDoublonVisio(qgEvents(crm, await entriesOf(blob), from, to), crm.agenda.importes), ...own]))
     }
 
     const user = await requireSession(req, res)
@@ -47,7 +60,7 @@ module.exports = async function handler(req, res) {
       // Fixe une fois pour toutes le lien d'abonnement (sinon il changerait à chaque lecture).
       try { await writeCrm(blob, crm, revision) } catch { /* une autre fenêtre vient d'enregistrer : le lien sera fixé au prochain passage */ }
     }
-    const events = qgEvents(crm, await entriesOf(blob), from, to)
+    const events = sansDoublonVisio(qgEvents(crm, await entriesOf(blob), from, to), crm.agenda.importes)
     for (const e of crm.agenda.importes || []) {
       if (e.debut.slice(0, 10) > to || (e.fin || e.debut).slice(0, 10) < from) continue
       events.push({ id: 'imp-' + e.id, type: e.source === 'Le QG' ? 'perso' : 'entreprise', title: e.titre, start: e.debut, end: e.fin, allDay: e.journee, lieu: e.lieu, source: e.source })
