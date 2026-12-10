@@ -39,5 +39,5 @@ export function domaineDe(item, defaut = 'clients') {
 }
 
 export function titreDe(item) {
-  return item?.titre || item?.title || item?.nom || item?.libelle || item?.texte || item?.sujet || 'Sans titre';
+  return item?.titre || item?.title || item?.label || item?.description || item?.objet || item?.modele || item?.type || item?.nom || item?.libelle || item?.texte || item?.sujet || 'Sans titre';
 }
