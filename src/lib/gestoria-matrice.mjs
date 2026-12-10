@@ -145,9 +145,9 @@ export function memeTitre(a, b) {
   return !!x && !!y && (x === y || (y.length >= 12 && x.startsWith(y)) || (x.length >= 12 && y.startsWith(x)))
 }
 // Une tâche identique est déjà ouverte, ou a été faite depuis moins d’un an : on ne la recrée pas.
-export function tacheEnDouble(titre, taches = [], today) {
+export function tacheEnDouble(titre, taches = [], today, echeance = null) {
   const depuis = addDays(today, -365)
-  return (taches || []).some(t => memeTitre(t.titre, titre) && (!t.fait || !t.faitLe || t.faitLe >= depuis))
+  return (taches || []).some(t => memeIntention(t.titre, titre) && (!t.fait || !t.faitLe || t.faitLe >= depuis) && !(t.fait && echeance && echeance > today && echeance > addDays(t.faitLe || today, 30)))
 }
 
 // Client et projet d'un élément : par son client, sinon par les noms cités dans le titre.
@@ -176,10 +176,10 @@ export function matrice({ entries, crm, today, lm = null }) {
   const notes = al.notes || {}
   const items = autoItems({ entries, crm, today, lm })
     .filter(i => !al.ecartes?.[i.id] && !(al.reportes?.[i.id] > today))
-    .filter(i => !(crm.taches || []).some(t => memeTitre(t.titre, i.titre)))
+    .filter(i => !(crm.taches || []).some(t => memeIntention(t.titre, i.titre)) && !propositionsAValider(crm, today).some(p => memeIntention(p.titre, i.titre)))
     .map(i => al.deplaces?.[i.id] ? { ...i, quadrant: al.deplaces[i.id] } : i)
     .map(i => notes[i.id] ? { ...i, note: notes[i.id] } : i)
-  for (const t of crm.taches || []) if (!t.fait) {
+  const vues = []; for (const t of crm.taches || []) if (!t.fait && !tacheMasquee(t, crm, today) && !vues.some(v => memeIntention(v, t.titre))) { vues.push(t.titre);
     const late = t.echeance && t.echeance <= today && t.quadrant === 'planifier'
     items.push({ ...t, quadrant: late ? 'faire' : t.quadrant, detailBrut: t.detail || '', detail: [t.detail, t.echeance && 'pour le ' + fr(t.echeance)].filter(Boolean).join(' · ') })
   }
@@ -189,3 +189,44 @@ export function matrice({ entries, crm, today, lm = null }) {
 }
 
 export { fr as dateCourte, eur as euros }
+// Intention stable d'une relance : client + type d'action + objet, sans les dates ni les formulations.
+const MOTS_VIDES = new Set('a au aux avec ce ces cet cette dans de des du en et la le les lui me moi par pour qui sa se ses son sur ta te tes ton tu un une vos votre vous y est sont etre'.split(' '))
+const SYNONYMES = { dicte: 'dicter', dictee: 'dicter', visio: 'seance', rendez: 'seance', propose: 'proposer', proposition: 'proposer', relance: 'relancer', preparation: 'preparer', envoi: 'envoyer' }
+const MOTS_IGNORES = new Set('prochaine prochain nouvelle nouvelles deux trois date dates matin soir aujourd hui demain hier semaine mois'.split(' '))
+const MOTS_GENERIQUES = new Set('proposer seance compte rendu dicter relancer preparer envoyer suivi appel message mail email relire valider verifier'.split(' '))
+export function jetonsIntention(titre) {
+  return new Set(plat(titre).split(' ').map(w => SYNONYMES[w] || w).filter(w => w && !MOTS_VIDES.has(w) && !MOTS_IGNORES.has(w) && (w.length >= 3 || /^\d{3,}$/.test(w))))
+}
+export function memeIntention(a, b) {
+  if (memeTitre(a, b)) return true
+  const A = jetonsIntention(a), B = jetonsIntention(b)
+  if (Math.min(A.size, B.size) < 3) return false
+  const nombres = s => [...s].filter(w => /^\d+$/.test(w))
+  const na = nombres(A), nb = nombres(B)
+  if (na.length && nb.length && na.join() !== nb.join()) return false
+  const communs = [...A].filter(w => B.has(w))
+  if (communs.length < 3 || !communs.some(w => !MOTS_GENERIQUES.has(w))) return false
+  return communs.length / new Set([...A, ...B]).size >= 2 / 3
+}
+export function propositionExpiree(p, today) {
+  const dates = (p?.payload?.dates || p?.dates || p?.creneaux || []).map(d => typeof d === 'string' ? d : (d?.debut || d?.date || '')).filter(Boolean)
+  return dates.length > 0 && dates.every(d => String(d).slice(0, 10) < today)
+}
+export function propositionsAValider(crm, today) {
+  const triees = (crm?.propositions || []).filter(p => p.statut === 'a_valider' && !propositionExpiree(p, today)).slice().sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')))
+  const gardees = []
+  for (const p of triees) if (!gardees.some(q => memeIntention(q.titre, p.titre))) gardees.push(p)
+  return gardees.sort((a, b) => String(a.creeLe || '').localeCompare(String(b.creeLe || '')))
+}
+function tacheMasquee(t, crm, today) {
+  const depuis = addDays(today, -365)
+  if ((crm.taches || []).some(x => x !== t && x.fait && (!x.faitLe || x.faitLe >= depuis) && memeIntention(x.titre, t.titre))) return true
+  return propositionsAValider(crm, today).some(p => memeIntention(p.titre, t.titre))
+}
+export function fermerRepresentationsLiees(crm, titre, today) {
+  const taches = (crm.taches || []).map(t => !t.fait && memeIntention(t.titre, titre) ? { ...t, fait: true, faitLe: today } : t)
+  const propositions = (crm.propositions || []).map(p => p.statut === 'a_valider' && memeIntention(p.titre, titre) ? { ...p, statut: 'refusee', traiteLe: today } : p)
+  const al = crm.alfred || {}
+  const messages = (al.messages || []).map(m => !m.traiteLe && memeIntention(m.sujet || m.titre || '', titre) ? { ...m, traiteLe: today } : m)
+  return { ...crm, taches, propositions, alfred: { ...al, messages } }
+}
