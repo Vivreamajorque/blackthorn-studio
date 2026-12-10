@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { money, baseCents, clientPotential, uid, useLivementor } from '../lib/gestoria-crm'
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
-import { QUADRANTS, AGENTS, matrice, dateCourte, lienDe } from '../lib/gestoria-matrice.mjs'
+import { QUADRANTS, AGENTS, matrice, dateCourte, lienDe, propositionsAValider, fermerRepresentationsLiees } from '../lib/gestoria-matrice.mjs'
 import { appliquerProposition, refuserProposition, TYPE_LABEL } from '../lib/gestoria-propositions.mjs'
 import { sessionsDuJour, duree, blocsDeLAgenda, destinations } from '../lib/gestoria-sessions.mjs'
 import '@fontsource-variable/bricolage-grotesque'
@@ -40,7 +40,7 @@ function useActions(crm, saveCrm, today) {
       : saveCrm(d => ({ ...d, taches: d.taches.map(t => t.id === item.id ? { ...t, quadrant: q } : t) })),
     done: item => saveCrm(d => {
       const al = d.alfred || {}; const msgId = item.auto && String(item.id).startsWith('auto:msg:') ? String(item.id).slice(9) : ''; return { ...d,
-      alfred: item.auto ? { ...al, ecartes: { ...al.ecartes, [item.id]: today } } : al,         messages: msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages,         taches: item.auto ? d.taches : (d.taches || []).map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }     }, item.auto ? 'C’est noté.' : 'Bravo, c’est fait.'),
+      alfred: item.auto ? { ...al, ecartes: { ...al.ecartes, [item.id]: today } } : al,         messages: msgId ? { ...d.messages, items: (d.messages?.items || []).map(m => m.id === msgId ? { ...m, vu: true } : m) } : d.messages,         propositions: fermerRepresentationsLiees(d, item.titre || item.sujet || '', today).propositions, taches: fermerRepresentationsLiees({ ...d, taches: item.auto ? d.taches : (d.taches || []).map(t => t.id === item.id ? { ...t, fait: true, faitLe: today } : t) }     }, item.auto ? 'C’est noté.' : 'Bravo, c’est fait.'),
     // Repousser à demain : une tâche passe à demain (rien n'est coché), un élément automatique se cache jusqu'à demain.
     repousser: item => {
       const demain = addDays(today, 1)
@@ -554,7 +554,7 @@ export default function GestoriaAccueil({ entries, crm, saveCrm, canSave, onGo }
   const pct = Math.min(100, Math.round((avant2027 ? billed / goalMois : billed2027 / goal) * 100))
 
   const sessions = sessionsDuJour({ m, crm, msgs, todayEvents, today })
-  const nbValider = (crm.propositions || []).filter(p => p.statut === 'a_valider').length
+  const nbValider = propositionsAValider(crm, today).length
 
   return <><FileAccueilV2 p={{ crm, saveCrm, canSave, onGo, act, m, msgs, today, todayEvents, events, agendaKo, setAgendaTick, priorite, prioItem, prioDone, prioReport, sessions, projets, al, inbox, note, setNote, piece, setPiece, pieceErr, envoi, give, joindre, billed, moisNom, due, pct, avant2027, weekItems, upcomingDays, upcoming, nowHM, newTask, setNewTask, addToday }} />{false && <div className="j">
     <header className="j-top">
@@ -839,7 +839,7 @@ function FileAccueil({ p }) {
   const garder = liste => liste.filter(i => { const k = String(i.id); if (vus.has(k)) return false; vus.add(k); return true })
 
   // 1. À décider : propositions à valider, puis messages clients non lus (les plus anciens d’abord).
-  const propositions = (crm.propositions || []).filter(x => x.statut === 'a_valider').slice()
+  const propositions = propositionsAValider(crm, today).slice()
     .sort((a, b) => String(a.creeLe || a.date || '').localeCompare(String(b.creeLe || b.date || '')) || String(a.titre).localeCompare(String(b.titre)))
   // Les éléments agrégés « à valider » de la matrice doublent ces propositions : hors de la file.
   ;[...m.faire, ...m.planifier, ...m.deleguer, ...m.plus_tard].forEach(i => { if (String(i.id).startsWith('auto:valider:')) vus.add(String(i.id)) })
@@ -1022,7 +1022,7 @@ function FileAccueilV2({ p }) {
   const vus = new Set()
   const garder = liste => liste.filter(i => { const k = String(i.id); if (vus.has(k)) return false; vus.add(k); return true })
 
-  const propositions = (crm.propositions || []).filter(x => x.statut === 'a_valider').slice()
+  const propositions = propositionsAValider(crm, today).slice()
     .sort((a, b) => String(a.creeLe || a.date || '').localeCompare(String(b.creeLe || b.date || '')) || String(a.titre).localeCompare(String(b.titre)))
   ;[...m.faire, ...m.planifier, ...m.deleguer, ...m.plus_tard].forEach(i => { if (String(i.id).startsWith('auto:valider:')) vus.add(String(i.id)) })
   const msgsDecider = msgs.filter(x => x.source === 'client').slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))
@@ -1077,7 +1077,7 @@ function FileAccueilV2({ p }) {
   // Événement imminent réel : dans l’heure qui vient, ou en cours.
   const enMinutes = hm => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
   const imminent = todayEvents.find(e => !e.allDay && e.start.slice(0, 10) === today
-    && enMinutes(e.start.slice(11, 16)) - enMinutes(nowHM) <= 60
+    && enMinutes(e.start.slice(11, 16)) - enMinutes(nowHM) >= 0 && enMinutes(e.start.slice(11, 16)) - enMinutes(nowHM) <= 60
     && enMinutes((e.end || e.start).slice(11, 16)) > enMinutes(nowHM))
 
   const domaines = CARTES.filter(c => tachesRestantes.some(i => carteOf(i, mots) === c.id))
@@ -1128,7 +1128,7 @@ function FileAccueilV2({ p }) {
     <div className="j-layout"><div className="j-main">
       <section className="j-file j-commence">
         <h2>{premier ? 'Commence par ça' : 'Rien à commencer pour le moment'}</h2>
-        {imminent && <p className="j-imminent">À {imminent.start.slice(11, 16)} : {imminent.title} — c’est dans moins d’une heure.</p>}
+        
         {premier ? <><p className="j-raison">{raison(premier)}</p>{rendreEntree(premier)}</>
           : <p className="j-raison">Aucune décision ni tâche ouverte ne t’attend. Tout est à jour.</p>}
       </section>
