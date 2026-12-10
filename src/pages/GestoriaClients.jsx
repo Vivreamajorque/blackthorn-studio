@@ -797,7 +797,7 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
       </div>
     </section>
     <AFacturer client={client} crm={crm} invoices={invoices} canSave={canSave} onInvoice={x => setInvoiceFor(x)} />
-    <FicheClienteResume client={client} projects={(crm.projets || []).filter(p => p.clientId === client.id)} messages={(crm.messages || []).filter(m => m.clientId === client.id)} />
+    <FicheClienteResume client={client} projects={[]} messages={[]} />
 <ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
       onTab={t => { setTab(t); setTimeout(() => document.getElementById('mgc-tabs')?.scrollIntoView({ behavior: 'smooth' }), 0) }}
       onIndicateurs={() => setEditIndic(true)} />
