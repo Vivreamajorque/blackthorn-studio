@@ -227,6 +227,6 @@ export function fermerRepresentationsLiees(crm, titre, today) {
   const taches = (crm.taches || []).map(t => !t.fait && memeIntention(t.titre, titre) ? { ...t, fait: true, faitLe: today } : t)
   const propositions = (crm.propositions || []).map(p => p.statut === 'a_valider' && memeIntention(p.titre, titre) ? { ...p, statut: 'refusee', traiteLe: today } : p)
   const al = crm.alfred || {}
-  const messages = (al.messages || []).map(m => !m.traiteLe && memeIntention(m.sujet || m.titre || '', titre) ? { ...m, traiteLe: today } : m)
-  return { ...crm, taches, propositions, alfred: { ...al, messages } }
+  const items = (crm.messages?.items || []).map(m => !m.vu && memeIntention(m.sujet || m.titre || '', titre) ? { ...m, vu: true, traiteLe: today } : m); const messages = { ...(crm.messages || {}), items }
+  return { ...crm, taches, propositions, messages }
 }
