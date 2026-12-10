@@ -666,7 +666,7 @@ function Apercu({ p }) {
 }
 function AValider({ crm, saveCrm, canSave, ids, sansTitre }) {
   const [edit, setEdit] = useState({})
-  const liste = (crm.propositions || []).filter(p => p.statut === 'a_valider' && (!ids || ids.includes(p.id)))
+  const liste = propositionsAValider(crm, todayInSpain()).filter(p => !ids || ids.includes(p.id))
   if (!liste.length) return null
   const nomAgent = id => AGENTS.find(a => a.id === id)?.nom || 'Un agent'
   const valider = p => saveCrm(d => appliquerProposition(d, p.id, edit[p.id] != null ? { texte: edit[p.id] } : {}), 'Validé et publié dans l’espace du client.')
