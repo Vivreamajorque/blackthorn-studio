@@ -1,4 +1,4 @@
-// Propositions des agents : appliquer une proposition validée par Amely au projet du client.
+import { fermerRepresentationsLiees } from './gestoria-matrice.mjs'// Propositions des agents : appliquer une proposition validée par Amely au projet du client.
 // Fonction pure : prend le CRM, renvoie le CRM modifié (ou lève une erreur lisible).
 const rid = p => p + '_' + Math.random().toString(36).slice(2, 14)
 
@@ -36,11 +36,11 @@ export function appliquerProposition(crm, propId, edits = {}, now = new Date().t
   return {
     ...crm,
     projets: crm.projets.map(q => q.id === p.id ? p : q),
-    propositions: crm.propositions.map(q => q.id === prop.id ? { ...q, payload: x, statut: 'validee', traiteLe: now } : q),
+    propositions: fermerRepresentationsLiees({ ...crm, propositions: crm.propositions.map(q => q.id === prop.id ? { ...q, payload: x, statut: 'validee', traiteLe: now } : q) }, prop.titre, today).propositions, taches: fermerRepresentationsLiees(crm, prop.titre, today).taches, messages: fermerRepresentationsLiees(crm, prop.titre, today).messages,
     journal: [{ date: new Date().toISOString(), texte: 'Validé : ' + (TYPE_LABEL[prop.type] || prop.type) + ' · ' + p.nom }, ...(crm.journal || [])].slice(0, 200),
   }
 }
 
 export function refuserProposition(crm, propId, now = new Date().toISOString().slice(0, 16)) {
-  return { ...crm, propositions: (crm.propositions || []).map(q => q.id === propId ? { ...q, statut: 'refusee', traiteLe: now } : q) }
+  const prop = (crm.propositions || []).find(q => q.id === propId); return fermerRepresentationsLiees({ ...crm, propositions: (crm.propositions || []).map(q => q.id === propId ? { ...q, statut: 'refusee', traiteLe: now } : q) }, prop?.titre || '', now.slice(0, 10))
 }
