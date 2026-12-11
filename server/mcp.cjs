@@ -282,7 +282,7 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
-  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d'importance : a_repondre, a_trier, a_jeter (l'ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
     items: { type: 'array', maxItems: 60, items: object({
       boite: { type: 'string', enum: ['gmail', 'proton'] }, de: text, sujet: text, apercu: text,
       categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'a_jeter', 'info'] },
