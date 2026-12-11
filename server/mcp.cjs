@@ -205,10 +205,16 @@ const TOOLS = [
   tool('pointer_paiement', 'Marquer une facture émise comme payée, après accord explicite.', object({
     numero: text, date: text, confirmation: { type: 'string', enum: ['pointer'] },
   }, ['numero', 'confirmation']), false),
-  tool('ajouter_depense', 'Ajouter une dépense professionnelle de Mon activité (montant TTC et IVA déductible en euros), après accord explicite sur le récapitulatif.', object({
+  tool('ajouter_depense', 'Ajouter une dépense professionnelle (montant TTC et IVA déductible en euros), après accord explicite sur le récapitulatif. entite « amely » (défaut, Mon activité) ou « blackthorn » (charges du studio Blackthorn, compta séparée, jamais mélangée). reference = numéro de la facture fournisseur, echeance = date de prélèvement/paiement prévu si non payée, justificatif = PDF ou image de la facture en base64, rangé avec l’écriture.', object({
     libelle: text, fournisseur: text, date: text, montant_ttc: { type: 'number', minimum: 0 }, iva: { type: 'number', minimum: 0 },
-    payee: { type: 'boolean' }, confirmation: { type: 'string', enum: ['ajouter'] },
+    payee: { type: 'boolean' }, entite: { type: 'string', enum: ['amely', 'blackthorn'] },
+    reference: text, echeance: { type: 'string', description: 'AAAA-MM-JJ' },
+    justificatif: object({ nom: text, mime: { type: 'string', enum: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] }, base64: text }, ['nom', 'mime', 'base64']),
+    confirmation: { type: 'string', enum: ['ajouter'] },
   }, ['libelle', 'date', 'montant_ttc', 'iva', 'confirmation']), false),
+  tool('lister_depenses', 'Lister les dépenses professionnelles, par entité (amely = Mon activité, blackthorn = studio, toutes par défaut), filtrables par année. Lecture seule.', object({
+    entite: { type: 'string', enum: ['amely', 'blackthorn', 'toutes'] }, annee: { type: 'integer', minimum: 2025, maximum: 2027 },
+  })),
   tool('ajouter_prospect', 'Ajouter une opportunité dans l’onglet Développer : une annonce réelle trouvée (agent Prospection) ou une piste. Amely la trie ensuite elle-même (ça m’intéresse / pas pour moi, je contacte / je ne contacte pas). Une annonce déjà présente (même lien) n’est pas ajoutée deux fois.', object({
     nom: { type: 'string', description: 'Qui publie : personne ou entreprise' }, entreprise: text,
     lien: { type: 'string', description: 'URL https complète de l’annonce' }, plateforme: { type: 'string', description: 'Site où elle a été trouvée (Malt, Codeur.com, LinkedIn…)' },
@@ -856,16 +862,48 @@ async function callTool(name, args, blob) {
   if (name === 'ajouter_depense') {
     if (args.confirmation !== 'ajouter') throw fail('Confirmation manquante.')
     if (!validDate(args.date)) throw fail('Date invalide (AAAA-MM-JJ, exercices 2025 à 2027).')
+    if (args.echeance && !validDate(args.echeance)) throw fail('Échéance invalide (AAAA-MM-JJ).')
     const ttc = Math.round(args.montant_ttc * 100), quota = Math.round(args.iva * 100)
     if (ttc <= 0 || quota > ttc) throw fail('Montants incohérents.')
+    const entity = args.entite === 'blackthorn' ? 'blackthorn' : 'independent'
+    const reference = String(args.reference || '').trim().slice(0, 100)
+    const { data: avant } = await readWorkspaceData(blob)
+    if (reference && avant.entries.some(e => e.kind === 'expense' && (e.entity || 'independent') === entity &&
+      e.reference.trim().toLowerCase() === reference.toLowerCase()))
+      throw fail('Une dépense avec la référence ' + reference + ' existe déjà dans cette entité : rien ajouté, pas de doublon.')
+    let attachment
+    if (args.justificatif) {
+      const { storeAttachment } = require('./gestoria-attachments.cjs')
+      attachment = await storeAttachment(blob, { name: args.justificatif.nom, mime: args.justificatif.mime, base64: args.justificatif.base64 })
+      if (!attachment) throw fail('Justificatif illisible ou trop lourd (PDF/image, 3 Mo max) : rien ajouté.')
+    }
     const label = (String(args.fournisseur || '').trim() ? args.fournisseur.trim() + ' · ' : '') + String(args.libelle).trim()
     const entry = { id: 'exp_' + randomBytes(6).toString('hex'), kind: 'expense', date: args.date, label: label.slice(0, 160),
-      reference: '', amountCents: ttc, payment: args.payee === false ? 'pending' : 'paid',
-      ...(args.payee !== false && { paymentDate: args.date }), expenseCategory: 'professional',
+      reference, amountCents: ttc, payment: args.payee === false ? 'pending' : 'paid',
+      ...(args.payee !== false && { paymentDate: args.date }),
+      ...(args.payee === false && args.echeance && { expectedPaymentDate: args.echeance }),
+      ...(entity === 'blackthorn' && { entity }), expenseCategory: 'professional',
+      ...(attachment && { attachment }),
       vat: { category: 'buy_es', date: args.date, baseCents: ttc - quota, quotaCents: quota, deductibleCents: quota } }
     await updateWorkspace(blob, ws => ({ ...ws, entries: [...ws.entries, entry] }))
-    return { ajoutee: true, libelle: entry.label, ttc: euros(ttc), iva_deductible: euros(quota),
-      a_faire: 'Joindre le justificatif dans Mi Gestoría › Factures & dépenses.' }
+    return { ajoutee: true, entite: entity === 'blackthorn' ? 'blackthorn' : 'amely', libelle: entry.label,
+      reference: reference || null, base: euros(ttc - quota), ttc: euros(ttc), iva_deductible: euros(quota),
+      statut: entry.payment === 'pending' ? 'en attente de paiement' : 'payée',
+      ...(entry.expectedPaymentDate && { echeance: entry.expectedPaymentDate }),
+      justificatif: attachment ? attachment.name : null,
+      ...(attachment ? {} : { a_faire: 'Joindre le justificatif dans Mi Gestoría › Factures & dépenses.' }) }
+  }
+  if (name === 'lister_depenses') {
+    const { data } = await readWorkspaceData(blob)
+    const voulu = args.entite === 'blackthorn' ? 'blackthorn' : args.entite === 'amely' ? 'independent' : null
+    const rows = data.entries.filter(e => e.kind === 'expense' &&
+      (!voulu || (e.entity || 'independent') === voulu) && (!args.annee || e.date.startsWith(String(args.annee))))
+      .sort((a, b) => b.date.localeCompare(a.date))
+    return { depenses: rows.slice(0, 200).map(e => ({ entite: (e.entity || 'independent') === 'blackthorn' ? 'blackthorn' : 'amely',
+      date: e.date, libelle: e.label, reference: e.reference || null, ttc: euros(e.amountCents),
+      iva_deductible: euros(e.vat?.deductibleCents || 0), statut: e.payment === 'paid' ? 'payée' : 'en attente',
+      ...(e.expectedPaymentDate && { echeance: e.expectedPaymentDate }), justificatif: e.attachment?.name || null })),
+      total_ttc: euros(rows.reduce((s, e) => s + e.amountCents, 0)) }
   }
   if (name === 'ajouter_prospect') {
     if (args.relance && !/^\d{4}-\d{2}-\d{2}$/.test(args.relance)) throw fail('Date de relance invalide.')
