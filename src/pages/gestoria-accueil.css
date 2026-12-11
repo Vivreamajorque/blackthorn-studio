@@ -616,3 +616,50 @@
   .mat-mail-actions { flex-direction: row; flex-wrap: wrap; }
   .mat-liste li { flex-wrap: wrap; }
 }
+
+/* ===== Fiches pleine largeur + anti-débordement (retour d'Amely, 11 déc. 2026) =====
+   Causes corrigées : le détail mails vivait dans une demi-carte, les boutons
+   d'action en nowrap et le chip domaine poussaient la ligne hors du tableau
+   et écrasaient le champ d'annotation jusqu'à le rendre invisible ; la carte
+   tâches était noyée sous le détail déplié. Maintenant : cartes-chiffres
+   toujours visibles côte à côte, clic = fiche pleine largeur. */
+.mat, .mat *, .mat *::before, .mat *::after { box-sizing: border-box; }
+.mat { overflow-x: clip; }
+.mat-carte, .mat-cartes > *, .mat-fiche, .mat-groupe, .mat-liste, .mat-liste li { min-width: 0; max-width: 100%; }
+.mat-texte, .mat-texte strong, .mat-texte small, .mat-synthese { overflow-wrap: anywhere; }
+.mat-ouvrir { margin-top: 10px; font: inherit; font-weight: 700; font-size: 14px;
+  color: #103c42; background: #9fd3c7; border: 1px solid #2e7d72; border-radius: 999px;
+  padding: 7px 16px; cursor: pointer; }
+.mat-ouvrir:hover { background: #c4e6dc; }
+.mat-fiche { width: 100%; }
+.mat-fiche > header { flex-wrap: wrap; }
+.mat-retour { flex: none; margin-left: auto; font: inherit; font-weight: 700; font-size: 14px;
+  color: #103c42; background: rgba(255,255,255,.9); border: 1px solid #2e7d72;
+  border-radius: 999px; padding: 7px 16px; cursor: pointer; white-space: normal; }
+.mat-retour:hover { background: #9fd3c7; }
+/* Ligne mail en grille : badge + texte + chip, puis actions et annotation
+   en pleine largeur en dessous. Rien ne dépasse, tout passe à la ligne. */
+.mat-fiche .mat-liste li { display: grid; align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; }
+.mat-fiche .mat-mail-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+.mat-mail-actions button { white-space: normal; text-align: center; }
+.mat-chip { white-space: normal; }
+.mat-annoter { flex-wrap: wrap; align-items: center; margin-top: 6px;
+  background: rgba(255,255,255,.65); border: 1px dashed #2e7d72; border-radius: 12px;
+  padding: 8px; }
+.mat-annoter-label { flex: 1 1 100%; font-size: 12.5px; font-weight: 800; color: #103c42; }
+.mat-annoter input { flex: 1 1 220px; min-height: 38px; font-size: 14px;
+  background: #fff; border: 1.5px solid #2e7d72; }
+.mat-annoter button { min-height: 38px; font-size: 14px; background: #9fd3c7; }
+/* Agenda et semaine : aucun débordement non plus. */
+.mat-agenda li, .mat-jour-liste li { flex-wrap: wrap; min-width: 0; }
+.mat-heure { min-width: 0; overflow-wrap: anywhere; }
+.mat-semaine, .mat-jour { min-width: 0; }
+.mat-vue { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .mat-fiche .mat-liste li { grid-template-columns: auto minmax(0, 1fr); }
+  .mat-fiche .mat-chip { grid-column: 2; justify-self: start; }
+  .mat-retour { margin-left: 0; }
+  .mat-annoter input { flex-basis: 100%; }
+  .mat-annoter button { flex: 1; }
+}

@@ -40,20 +40,34 @@ function Carte({ icone, titre, sousTitre, children, vide, className = '', action
   </section>
 }
 
-// Petite carte-chiffre : le nombre d'abord, le détail seulement au clic.
-function CarteChiffre({ icone, titre, nombre, detail, sousTitre, children }) {
-  const [ouvert, setOuvert] = useState(false)
-  return <section className={'mat-carte mat-chiffre' + (ouvert ? ' ouverte' : '')}>
-    <button type="button" className="mat-chiffre-tete" aria-expanded={ouvert}
-      onClick={() => setOuvert(v => !v)}>
+// Petite carte-chiffre : le nombre et la répartition, rien d'autre.
+// Au clic, on ouvre une vraie fiche pleine largeur (demande d'Amely,
+// 11 déc. 2026 : le détail déplié dans la demi-carte débordait du tableau
+// et écrasait le champ d'annotation).
+function CarteChiffre({ icone, titre, nombre, detail, sousTitre, onOuvrir }) {
+  return <section className="mat-carte mat-chiffre">
+    <button type="button" className="mat-chiffre-tete" onClick={onOuvrir}
+      aria-label={'Ouvrir la fiche ' + titre}>
       <span className="mat-icone" aria-hidden="true">{icone}</span>
       <span className="mat-chiffre-titres"><strong>{titre}</strong>
         {sousTitre && <small>{sousTitre}</small>}</span>
       <span className="mat-chiffre-nb">{nombre}</span>
-      <span className="mat-chevron" aria-hidden="true">{ouvert ? '▾' : '▸'}</span>
+      <span className="mat-chevron" aria-hidden="true">›</span>
     </button>
     {detail}
-    {ouvert && <div className="mat-chiffre-detail">{children}</div>}
+    <button type="button" className="mat-ouvrir" onClick={onOuvrir}>Ouvrir la fiche →</button>
+  </section>
+}
+
+// Fiche pleine largeur (mails ou tâches) avec retour au dashboard.
+function Fiche({ icone, titre, sousTitre, onRetour, children }) {
+  return <section className="mat-carte mat-fiche">
+    <header>
+      <span className="mat-icone" aria-hidden="true">{icone}</span>
+      <div className="mat-carte-titres"><h2>{titre}</h2>{sousTitre && <p>{sousTitre}</p>}</div>
+      <button type="button" className="mat-retour" onClick={onRetour}>← Retour au dashboard</button>
+    </header>
+    {children}
   </section>
 }
 
@@ -66,7 +80,7 @@ const CATEGORIES_MAIL = [
 ]
 const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 'a_trier')
 
-function Mails({ crm, saveCrm, canSave }) {
+function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   const synthese = crm.mailsSynthese || {}
   const items = tableau(synthese.items)
   // Actions demandées par Amely : le QG n'a pas d'accès direct Gmail/Proton,
@@ -113,8 +127,9 @@ function Mails({ crm, saveCrm, canSave }) {
     ? CATEGORIES_MAIL.map(([cle, label, icone]) =>
         <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)
     : <span>Pas encore de synthèse déposée par Muse.</span>}</p>
-  return <CarteChiffre icone="💌" titre="Tes mails" sousTitre={quand}
-    nombre={synthese.majLe ? items.length : '—'} detail={repartition}>
+  if (!fiche) return <CarteChiffre icone="💌" titre="Tes mails" sousTitre={quand}
+    nombre={synthese.majLe ? items.length : '—'} detail={repartition} onOuvrir={onOuvrir} />
+  return <Fiche icone="💌" titre="Tes mails" sousTitre={quand} onRetour={onRetour}>
     {!items.length
       ? <p className="mat-vide">{synthese.majLe
           ? 'Rien à traiter, tout est calme.'
@@ -149,6 +164,7 @@ function Mails({ crm, saveCrm, canSave }) {
                     {a.statut === 'echec' && <> · ⚠️ Pas pu{a.resultat ? ' : ' + a.resultat : ''}</>}
                   </small>)}
                   <span className="mat-annoter">
+                    <label className="mat-annoter-label">✏️ Ton annotation pour Muse</label>
                     <input type="text" value={brouillons[m.id] || ''} disabled={!canSave}
                       placeholder="✏️ Annoter… (ex. rappeler le 20, répondre après la visio)"
                       aria-label={'Annoter le mail ' + (m.sujet || '')}
@@ -174,7 +190,7 @@ function Mails({ crm, saveCrm, canSave }) {
             })}</ul>
           </div>
         })}
-  </CarteChiffre>
+  </Fiche>
 }
 
 // Sessions de travail par cliente, intégrées à l'agenda : visios calées
@@ -311,7 +327,7 @@ function Agenda({ crm, today, onGo }) {
   </Carte>
 }
 
-function Taches({ crm, saveCrm, canSave, today }) {
+function Taches({ crm, saveCrm, canSave, today, fiche, onOuvrir, onRetour }) {
   const taches = tableau(crm.taches)
     .filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today)
     .sort((a, b) => dateDe(a).localeCompare(dateDe(b)))
@@ -329,9 +345,12 @@ function Taches({ crm, saveCrm, canSave, today }) {
         {parDomaine.map(([d, liste]) => <span key={d}><Chip domaine={d} /> <strong>{liste.length}</strong></span>)}
       </>
     : <span>Rien de daté pour aujourd’hui, tout est à jour.</span>}</p>
-  return <CarteChiffre icone="🎈" titre="Tes tâches du jour"
+  if (!fiche) return <CarteChiffre icone="🎈" titre="Tes tâches du jour"
     sousTitre={total ? 'Choses à faire, clique pour traiter' : 'Ce que tu dois faire aujourd’hui'}
-    nombre={total} detail={repartition}>
+    nombre={total} detail={repartition} onOuvrir={onOuvrir} />
+  return <Fiche icone="🎈" titre="Tes tâches du jour"
+    sousTitre={total ? total + ' chose' + (total > 1 ? 's' : '') + ' à faire aujourd’hui' : 'Ce que tu dois faire aujourd’hui'}
+    onRetour={onRetour}>
     {!total
       ? <p className="mat-vide">Tout est à jour, tu peux souffler.</p>
       : <>
@@ -351,7 +370,7 @@ function Taches({ crm, saveCrm, canSave, today }) {
           </li>)}</ul>
         </div>)}
       </>}
-  </CarteChiffre>
+  </Fiche>
 }
 
 function SuiviReplie({ crm, today, onGo }) {
@@ -383,6 +402,11 @@ function SuiviReplie({ crm, today, onGo }) {
 
 export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
   const today = todayInSpain()
+  // Vue courante : dashboard, ou fiche pleine largeur mails / tâches.
+  // Les deux cartes-chiffres restent toujours visibles côte à côte sur le
+  // dashboard (les tâches du jour ne doivent jamais disparaître derrière
+  // un détail mails déplié).
+  const [vue, setVue] = useState('dashboard')
   const nbValider = propositionsAValider(crm).length
   const nbTaches = useMemo(() => tableau(crm.taches).filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today).length + nbValider, [crm, today, nbValider])
   return <main className="mat">
@@ -394,11 +418,21 @@ export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
           + (nbValider ? ', dont ' + nbValider + ' à valider' : '') + '. On y va en douceur.'
         : 'Tout est à jour. Belle journée à toi.'}</p>
     </header>
-    <div className="mat-cartes">
-      <Mails crm={crm} saveCrm={saveCrm} canSave={canSave} />
-      <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today} />
-    </div>
-    <Agenda crm={crm} today={today} onGo={onGo} />
-    <SuiviReplie crm={crm} today={today} onGo={onGo} />
+    {vue === 'mails'
+      ? <Mails crm={crm} saveCrm={saveCrm} canSave={canSave} fiche
+          onRetour={() => setVue('dashboard')} />
+      : vue === 'taches'
+        ? <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today} fiche
+            onRetour={() => setVue('dashboard')} />
+        : <>
+            <div className="mat-cartes">
+              <Mails crm={crm} saveCrm={saveCrm} canSave={canSave}
+                onOuvrir={() => setVue('mails')} />
+              <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today}
+                onOuvrir={() => setVue('taches')} />
+            </div>
+            <Agenda crm={crm} today={today} onGo={onGo} />
+            <SuiviReplie crm={crm} today={today} onGo={onGo} />
+          </>}
   </main>
 }
