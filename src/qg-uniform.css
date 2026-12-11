@@ -289,3 +289,233 @@ img, svg, video, canvas, iframe { max-width: 100%; }
   .mat .mat-repartition { gap: 2px; margin-top: 6px; font-size: 12px; line-height: 1.3; }
   .mat .mat-ouvrir { margin-top: 8px; padding: 7px 12px; font-size: 12px; }
 }
+
+/* ===== Mobile, audit exhaustif page par page (11 déc. 2026, 19 h 14 :
+   « Vérifie toutes les pages », capture fiche mails). Cause de la
+   capture : carte mail en grille badge + contenu, badge LiveMentor
+   large en colonne gauche, contenu écrasé à droite, badges
+   d'échéance en nowrap qui poussaient hors écran. Règle générale
+   appliquée partout : sur mobile, une carte = une colonne, les
+   badges passent à la ligne, aucun flex/grid ne garde une colonne
+   fixe à côté d'un texte long. Desktop inchangé. ===== */
+@media (max-width: 640px) {
+  /* --- Fiche mails / messageries : une colonne, tout pleine largeur --- */
+  .mat .mat-fiche .mat-liste li {
+    grid-template-columns: minmax(0, 1fr) !important; gap: 8px;
+  }
+  .mat .mat-fiche .mat-boite, .mat .mat-fiche .mat-chip {
+    justify-self: start; grid-column: auto;
+  }
+  .mat .mat-texte, .mat .mat-synthese, .mat .mat-brouillon,
+  .mat .mat-annotation, .mat .mat-attente { min-width: 0; max-width: 100%; }
+  .mat .mat-mail-badges { flex-wrap: wrap; }
+  .mat .mat-verdict, .mat .mat-echeance {
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+  }
+  .mat .mat-fiche .mat-mail-actions { grid-column: auto; }
+  .mat .mat-fiche .mat-mail-actions button { flex: 1 1 140px; min-width: 0; }
+  .mat .mat-annoter input { flex: 1 1 100%; min-width: 0; }
+  .mat .mat-annoter button { flex: 1 1 100%; min-height: 44px; }
+  .mat .mat-filtres button { flex: 1 1 auto; min-width: 0; white-space: normal; }
+  /* Fiche tâches / à valider : case + texte, rien d'écrasé. */
+  .mat .mat-fiche .mat-taches li {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start;
+  }
+  .av-item, .av-btns { min-width: 0; max-width: 100%; }
+  .av-btns button { flex: 1 1 140px; min-width: 0; white-space: normal; }
+  .av-item textarea { max-width: 100%; }
+
+  /* --- Garde-fous toutes pages --- */
+  .mg-shell button, .esp button { white-space: normal; }
+  .mg-shell .mg-main-nav button, .mg-shell .mg-subtabs button,
+  .mg-shell .mgc-tabs button, .mg-shell .fc-vues button,
+  .mg-shell .ig-tabs button { white-space: nowrap; }
+  .mgc-badge, .mg-tag, .esp-tag, .mj-badge, .qg-chip, .ig-chip,
+  .mat-chip, .mat-boite, .acc-src, .lm-count {
+    white-space: normal; max-width: 100%; overflow-wrap: anywhere;
+  }
+  .mg-shell input, .mg-shell select, .mg-shell textarea,
+  .esp input, .esp select, .esp textarea {
+    max-width: 100%; min-width: 0 !important;
+  }
+  .mg-shell table { font-size: .85rem; }
+  .mg-shell td, .mg-shell th { padding: 7px 6px; }
+  /* Lignes flex : retour à la ligne, enfants bornés. */
+  .mgc-list li, .mgc-msgs li, .mgc-today li, .cx-msgs li,
+  .qg-liste li, .acc-msgs li, .mg-deadline-link, .esp-list li,
+  .mgc-card-head, .fc-head, .mg-page-heading, .mg-panel-heading,
+  .mg-toolbar, .qg-lane > header, .op-card header, .lm-fiche-head {
+    flex-wrap: wrap; min-width: 0;
+  }
+  .mgc-list li > *, .mgc-msgs li > *, .cx-msgs li > *,
+  .qg-liste li > *, .acc-msgs li > *, .mgc-card-head > *,
+  .fc-head > *, .mg-page-heading > *, .mg-panel-heading > * {
+    min-width: 0; max-width: 100%;
+  }
+  .mgc-name, .fc-head h1, .mg-page-heading h1 { overflow-wrap: anywhere; }
+  .fc-head-act { width: 100%; }
+  .fc-head-act .fc-btn { flex: 1 1 140px; min-width: 0; }
+  .fc-facturer li span { flex: 1 1 100%; min-width: 0; }
+  .fc-facturer li .fc-btn { flex: 1 1 auto; }
+
+  /* --- Formulaires (clientes, devis, factures, modales) ---
+     Les grilles en style en ligne (1fr 70px 110px 30px…) sont
+     réempilées en 2 colonnes égales, champs pleine largeur. */
+  .mgc-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .mgc-cols > * { min-width: 0; }
+  .mgc-cols input, .mgc-cols select, .mgc-cols textarea { width: 100%; min-width: 0; }
+  .mgc-cols > button { justify-self: end; min-width: 44px; min-height: 44px; }
+  .mgc-docs { grid-template-columns: minmax(0, 1fr) 44px !important; }
+  .mgc-total, .mgc-money-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .mgc-total > *, .mgc-money-grid > * { min-width: 0; }
+  .mgc-money-grid strong, .mgc-total strong { overflow-wrap: anywhere; }
+  .mgc-overlay { padding: 10px 8px calc(84px + env(safe-area-inset-bottom)); }
+  .mgc-dialog { max-height: calc(100dvh - 110px); overflow-y: auto; padding: 16px 14px; }
+  .mgc-actions button { flex: 1 1 140px; min-width: 0; min-height: 44px; }
+  .mg-ledger-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mg-work-row > * { min-width: 0; max-width: 100%; }
+  .mg-tax-boxes, .mg-control-grid, .mg-portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mg-start-grid, .mg-portal-intro { grid-template-columns: minmax(0, 1fr); }
+  .mg-calendar-summary { grid-template-columns: minmax(0, 1fr) !important; }
+
+  /* --- Clients / Développer / Pilotage / Prospection --- */
+  .mgc-grid, .fc-grid, .fc-cols, .op-grid, .qg-lanes, .ca-row,
+  .mat-grille, .mat-replie-in, .cx-grid, .acc-nav {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mgc-tiles, .ca-kpis, .acc-kpis, .mj-figures, .lm-kpis,
+  .ig-kpis, .qg-hero-chiffres, .acc-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .mgc-tile strong, .ca-kpis strong, .acc-kpis strong,
+  .qg-hero-num, .qg-hero-chiffres strong { overflow-wrap: anywhere; white-space: normal; }
+  .qg-facts div { flex-wrap: wrap; }
+  .qg-facts dd { white-space: normal; overflow-wrap: anywhere; }
+  .ca-legend li { grid-template-columns: 12px minmax(0, 1fr) auto; }
+  .ca-legend small { grid-column: 2; text-align: left; }
+  .qg-charts { grid-template-columns: minmax(0, 1fr) !important; }
+  .qg-charts svg { min-width: 0 !important; width: 100%; height: auto; }
+  .op-card header > * { min-width: 0; }
+
+  /* --- Agenda --- */
+  .qga-month { gap: 3px; }
+  .qga-cell { min-height: 52px; padding: 3px 2px; }
+  .qga-head { font-size: .62rem; padding: 2px 0; }
+  .qga-event { grid-template-columns: minmax(0, 1fr) !important; }
+  .mg-calendar-day { min-height: 58px; padding: 4px; }
+  .mg-calendar-week span { padding: 5px 0; text-align: center; font-size: .66rem; }
+  .mg-calendar-nav h3 { min-width: 0; flex: 1 1 100%; order: -1; }
+
+  /* --- Insta / Communication --- */
+  .ig-da { grid-template-columns: minmax(0, 1fr) !important; }
+  .ig-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ig-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ig-day { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
+  .ig-day img, .ig-day .ph { width: 52px; }
+  .ig-day > * { min-width: 0; }
+  .ig-actions a, .ig-actions button { flex: 1 1 140px; min-width: 0; }
+  .ig-seg button { min-width: 0; padding: 0 4px; font-size: .85rem; }
+  .ig-cover { margin-inline: auto; }
+  .ig-caption, .ig-card .b { overflow-wrap: anywhere; }
+
+  /* --- LiveMentor --- */
+  .lm-body, .lm-grid, .lm-prepa-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .lm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .lm-fields input, .lm-fields select { width: 100%; min-width: 0; }
+  .lm-fiche { padding: 14px; }
+  .lm-head h1 { font-size: 1.7rem; }
+  .lm-item { grid-template-columns: 34px minmax(0, 1fr); }
+  .lm-item .lm-count { grid-column: 2; justify-self: start; }
+  .lm-add input { flex: 1 1 auto; min-width: 0; }
+  .lm-carte-infos > div { grid-template-columns: 96px minmax(0, 1fr); }
+  .lm-carte > header { flex-wrap: wrap; }
+
+  /* --- Espace cliente --- */
+  .esp-in { padding-inline: 14px; }
+  .esp-card { padding: 14px; }
+  .esp-top-in { gap: 8px; flex-wrap: wrap; padding-block: 8px; }
+  .esp-rows li { grid-template-columns: minmax(0, 1fr) auto; }
+  .esp-rows li > :nth-child(2) { grid-column: 1; grid-row: 2; font-size: .85rem; }
+  .esp-rows li > * { min-width: 0; overflow-wrap: anywhere; }
+  .esp-sum { grid-template-columns: minmax(0, 1fr) auto; }
+  .esp-sum dd { overflow-wrap: anywhere; }
+  .esp-pay { grid-template-columns: minmax(0, 1fr); }
+  .esp-pay dd { text-align: left; }
+  .esp-primary, .esp-secondary { max-width: 100%; }
+  .esp-nav button { min-width: 0; font-size: 11px; padding-inline: 2px; }
+  .mgc-portal-top { flex-wrap: wrap; gap: 8px; padding-inline: 14px; }
+  .mgc-portal-head { padding-inline: 14px; }
+  .mgc-pay { grid-template-columns: minmax(0, 1fr); }
+
+  /* --- Navigation basse + sous-onglets --- */
+  .mg-main-nav > button { font-size: .58rem !important; }
+  .mg-main-nav > button svg { width: 20px; height: 20px; }
+  .mg-subtabs { margin-inline: 0 !important; padding-inline: 2px; }
+  .app-header { gap: 8px; }
+  .app-header .app-brand { min-width: 0; }
+}
+@media (max-width: 400px) {
+  .mg-ledger-filters { grid-template-columns: minmax(0, 1fr); }
+  .lm-carte-infos > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ig-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Raffinements de l'audit exhaustif (sessions agenda, CA, fiche
+   élève, formulaires en style en ligne, onglets hors écran). */
+@media (max-width: 640px) {
+  .mat .mat-agenda-carte .mat-liste li, .mat .mat-replie .mat-liste li {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+  }
+  .mat .mat-agenda-carte .mat-liste .mat-chip,
+  .mat .mat-replie .mat-liste .mat-chip { justify-self: start; }
+  .mat .mat-agenda li { grid-template-columns: 64px minmax(0, 1fr); }
+  .mat .mat-heure { white-space: nowrap; overflow-wrap: normal; }
+  .mat .mat-lien { display: inline-flex; align-items: center; min-height: 44px; }
+  .mat .mat-fiche .mat-groupe li button { min-height: 44px; }
+  .lm .lm-fiche { padding: 14px 12px; }
+  .lm .lm-body, .lm .lm-list { min-width: 0; }
+  .lm .lm-list { max-height: 240px; }
+  .lm .lm-draft pre, .lm .lm-smart dd, .lm .lm-qa dd { overflow-wrap: anywhere; }
+  .lm .lm-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .lm .mgc-tabs button { flex: 1 1 30%; min-height: 44px; }
+  /* Formulaires en style en ligne : champs empilés, × en haut à droite */
+  .mgc-dialog .mgc-cols[style] { grid-template-columns: minmax(0, 1fr) 44px !important; }
+  .mgc-dialog .mgc-cols[style] > :not(:last-child) { grid-column: 1; }
+  .mgc-dialog .mgc-cols[style] > :last-child { grid-column: 2; grid-row: 1; }
+  .mgc-dialog .mgc-cols[style] > .mgc-badge { justify-self: start; }
+  /* Onglets : visibles au lieu de défiler hors écran */
+  .mg-shell .fc-vues, .mg-subtabs { flex-wrap: wrap; overflow-x: visible; }
+  .mg-shell .fc-vues button { padding: 8px 9px; }
+  .mg-shell .mgc-table td.mgc-num:last-child { white-space: normal; }
+  .mg-shell .mgc-muted, .mg-shell .fc-reponses dt, .mg-shell .fc-reponses dd,
+  .mg-shell .mgc-card-body > div, .mg-shell .fc-liens a,
+  .mg-shell .op-from span { overflow-wrap: anywhere; }
+  .esp a, .esp-bulle, .esp-pre { overflow-wrap: anywhere; }
+  .mg-shell .mgc-hero { padding: 18px 16px; }
+  .mg-shell .op-card { padding: 14px; }
+  .mg-shell .fc-proj-foot .fc-btn { flex: 1 1 auto; min-width: 0; }
+  .esp-pill { flex: none; white-space: nowrap; }
+  .esp-top-in strong { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 430px) {
+  .mat .mat-chiffre { display: flex; flex-direction: column; height: 100%; }
+  .mat .mat-chiffre .mat-icone { display: none; }
+  .mat .mat-chiffre-tete { grid-template-columns: minmax(0, 1fr); }
+  .mat .mat-ouvrir { margin-top: auto; }
+  .mat .mat-repartition .mat-chip, .mat .mat-jour-liste .mat-chip {
+    white-space: nowrap; font-size: 11px; padding: 2px 8px;
+  }
+  .mat .mat-ca-total strong { white-space: nowrap; font-size: 18px; overflow-wrap: normal; }
+  .mat .mat-ca-col:nth-child(even) .mat-ca-mois { visibility: hidden; }
+  .mat .mat-ca-col.courant .mat-ca-mois { visibility: visible; }
+  .mat .mat-ca-col { position: relative; }
+  .mat .mat-ca-col.courant .mat-ca-valeur {
+    position: absolute; top: -2px; left: 50%; transform: translateX(-50%);
+    white-space: nowrap; overflow-wrap: normal;
+  }
+  .lm .lm-fields { grid-template-columns: minmax(0, 1fr) !important; }
+  .lm .lm-fields select, .lm .lm-fields input { min-height: 44px; }
+  .lm .lm-carte-infos > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .lm .lm-carte-infos dt { font-size: .78rem; }
+  .lm .lm-kpis strong { white-space: nowrap; font-size: 1.15rem; }
+}
