@@ -69,3 +69,47 @@
 .lm-prepa p, .lm-prepa ul { margin: 0; font-size: .92rem; line-height: 1.45; }
 .lm-prepa ul { padding-left: 18px; }
 .lm-prepa-tag { color: #1f7a55; font-weight: 600; }
+
+/* Cartes par élève (11 déc. 2026) : vert d'eau, un coup d'œil, mobile d'abord. */
+.lm, .lm *, .lm *::before, .lm *::after { box-sizing: border-box; }
+.lm { overflow-x: clip; min-width: 0; }
+.lm-cartes-bloc { display: grid; gap: 12px; min-width: 0; }
+.lm-cartes-bloc h2 { margin: 0; font-size: 1.3rem; }
+.lm-cartes-bloc h2 span { background: #2e7d72; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: .85rem; vertical-align: middle; }
+.lm-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+.lm-carte { background: linear-gradient(160deg, #eef8f5 0%, #ddefea 100%); border: 1px solid #9fd3c7; border-radius: 18px;
+  padding: 14px 16px; display: grid; gap: 10px; min-width: 0; cursor: pointer; color: #103c42;
+  box-shadow: 0 6px 16px rgba(16,60,66,.08); }
+.lm-carte:hover { border-color: #2e7d72; }
+.lm-carte:focus-visible { outline: 3px solid #2e7d72; outline-offset: 2px; }
+.lm-carte.terminee { opacity: .75; background: #fffdf9; border-color: var(--trait); }
+.lm-carte > header { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.lm-carte > header > div { flex: 1; min-width: 0; display: grid; }
+.lm-carte > header strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.lm-carte > header small { color: #35605c; font-size: .83rem; }
+.lm-carte-x5 { flex: none; background: #103c42; color: #ddefea; border-radius: 999px; padding: 4px 12px;
+  font-size: 1rem; font-variant-numeric: tabular-nums; }
+.lm-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lm-etapes li { display: flex; gap: 8px; align-items: baseline; font-size: .9rem; color: #35605c; min-width: 0; overflow-wrap: anywhere; }
+.lm-etapes li span { flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
+  border: 1.5px solid #9fd3c7; background: rgba(255,255,255,.7); font-size: .72rem; font-weight: 800; transform: translateY(3px); }
+.lm-etapes li.fait { color: #103c42; font-weight: 600; }
+.lm-etapes li.fait span { background: #2e7d72; border-color: #2e7d72; color: #fff; }
+.lm-carte-infos { margin: 0; display: grid; gap: 6px; }
+.lm-carte-infos > div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 8px; font-size: .9rem; }
+.lm-carte-infos dt { font-weight: 800; color: #2e7d72; }
+.lm-carte-infos dd { margin: 0; overflow-wrap: anywhere; }
+.lm-carte-alerte { margin: 0; background: #fbf3df; border: 1px solid #e8cf8f; color: #6b4e16;
+  border-radius: 10px; padding: 6px 10px; font-size: .88rem; font-weight: 600; }
+.lm-carte footer { font-size: .78rem; color: #35605c; }
+.lm-termines { background: rgba(255,255,255,.6); border: 1px solid var(--trait); border-radius: 18px; padding: 4px 14px 14px; }
+.lm-termines summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
+@media (max-width: 640px) {
+  .lm-cartes { grid-template-columns: minmax(0, 1fr); }
+  .lm-carte { padding: 12px 14px; }
+  .lm-carte-infos > div { grid-template-columns: 104px minmax(0, 1fr); }
+  .lm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lm-kpis strong { font-size: 1.25rem; overflow-wrap: anywhere; }
+  .lm-head { flex-wrap: wrap; }
+  .lm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

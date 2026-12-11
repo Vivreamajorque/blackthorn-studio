@@ -94,6 +94,9 @@ const CATEGORIES_MAIL = [
   ['a_jeter', 'À jeter', '🗑️'],
 ]
 const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 'a_trier')
+// Classement par messagerie et par thème (demandes d'Amely, 11 déc. 2026) :
+// filtres cliquables combinables dans la fiche, compteurs sur la carte.
+const MESSAGERIES = [['toutes', 'Toutes'], ['gmail', 'Gmail'], ['proton', 'Proton'], ['livementor', '🎓 LiveMentor']]
 
 function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   const synthese = crm.mailsSynthese || {}
@@ -121,6 +124,12 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
     archiverLivementor: '⏳ Marqué traité, Muse le retirera de la liste',
   }
   const [brouillons, setBrouillons] = useState({})
+  const [filtreBoite, setFiltreBoite] = useState('toutes')
+  const [filtreTheme, setFiltreTheme] = useState('tous')
+  const visible = m => (filtreBoite === 'toutes' || m.boite === filtreBoite)
+    && (filtreTheme === 'tous' || domaineDe(m) === filtreTheme)
+  const parBoite = b => items.filter(m => m.boite === b).length
+  const parTheme = t => items.filter(m => domaineDe(m) === t && (filtreBoite === 'toutes' || m.boite === filtreBoite)).length
   // Mention « Annulé » briève après un clic sur ↩️ Annuler (par mail).
   const [annules, setAnnules] = useState({})
   // Revenir en arrière sur une demande en attente (erreur de clic) : l'action
@@ -152,10 +161,12 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   const quand = synthese.majLe
     ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
     : 'Gmail, Proton et LiveMentor, triés pour toi'
-  const repartition = <p className="mat-repartition">{synthese.majLe
-    ? CATEGORIES_MAIL.map(([cle, label, icone]) =>
-        <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)
-    : <span>Pas encore de synthèse déposée par Muse.</span>}</p>
+  const repartition = synthese.majLe
+    ? <><p className="mat-repartition">{CATEGORIES_MAIL.map(([cle, label, icone]) =>
+        <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)}</p>
+      <p className="mat-repartition mat-repartition-boites">{MESSAGERIES.slice(1).map(([cle, label]) =>
+        <span key={cle}>{label} <strong>{parBoite(cle)}</strong></span>)}</p></>
+    : <p className="mat-repartition"><span>Pas encore de synthèse déposée par Muse.</span></p>
   if (!fiche) return <CarteChiffre icone="💌" titre="Tes mails et tes messageries" sousTitre={quand}
     nombre={synthese.majLe ? items.length : '—'} detail={repartition} onOuvrir={onOuvrir} />
   return <Fiche icone="💌" titre="Tes mails et tes messageries" sousTitre={quand} onRetour={onRetour}>
@@ -163,8 +174,25 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
       ? <p className="mat-vide">{synthese.majLe
           ? 'Rien à traiter, tout est calme.'
           : 'Gmail, Proton et LiveMentor ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails et messageries » et les chiffres apparaîtront ici.'}</p>
-      : CATEGORIES_MAIL.map(([cle, label, icone]) => {
-          const liste = items.filter(m => categorieMail(m) === cle)
+      : <>
+        <div className="mat-filtres" role="group" aria-label="Filtrer par messagerie">
+          {MESSAGERIES.map(([cle, label]) => <button key={cle} type="button"
+            className={filtreBoite === cle ? 'actif' : ''} aria-pressed={filtreBoite === cle}
+            onClick={() => setFiltreBoite(cle)}>{label} <strong>{cle === 'toutes' ? items.length : parBoite(cle)}</strong></button>)}
+        </div>
+        <div className="mat-filtres" role="group" aria-label="Filtrer par thème">
+          <button type="button" className={filtreTheme === 'tous' ? 'actif' : ''} aria-pressed={filtreTheme === 'tous'}
+            onClick={() => setFiltreTheme('tous')}>Tous les thèmes</button>
+          {Object.keys(DOMAINES).map(t => <button key={t} type="button"
+            className={filtreTheme === t ? 'actif' : ''} aria-pressed={filtreTheme === t}
+            style={{ '--chip-fond': DOMAINES[t].fond, '--chip-couleur': DOMAINES[t].couleur }}
+            onClick={() => setFiltreTheme(filtreTheme === t ? 'tous' : t)}>
+            <span className="mat-dot" style={{ background: DOMAINES[t].couleur }} />{DOMAINES[t].label} <strong>{parTheme(t)}</strong></button>)}
+        </div>
+        {!items.some(visible) && <p className="mat-vide">Rien dans cette messagerie / ce thème pour le moment.
+          <button type="button" className="mat-lien" onClick={() => { setFiltreBoite('toutes'); setFiltreTheme('tous') }}> Tout afficher</button></p>}
+        {CATEGORIES_MAIL.map(([cle, label, icone]) => {
+          const liste = items.filter(m => categorieMail(m) === cle && visible(m))
           if (!liste.length) return null
           return <div key={cle} className="mat-groupe">
             <h3>{icone} {label} <span className="mat-nb">{liste.length}</span></h3>
@@ -230,6 +258,7 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
             })}</ul>
           </div>
         })}
+        </>}
   </Fiche>
 }
 

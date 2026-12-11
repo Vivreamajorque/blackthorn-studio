@@ -271,6 +271,16 @@ const TOOLS = [
     messages: { type: 'string', description: 'Ses derniers messages sur la plateforme, résumés en 2 lignes' },
     objectif_du_rdv: text, questions: { type: 'array', items: text, maxItems: 5 }, a_proposer: { type: 'array', items: text, maxItems: 5, description: 'Cours, module ou outil à lui proposer' },
   }, ['apprenant', 'rdv', 'objectif_du_rdv']), false),
+  tool('livementor_maj_eleve', 'LiveMentor : mettre à jour la carte d’un apprenant dans le QG (début et fin de formation, livrables déposés x/5, étapes du process, oral, prochain suivi, dernier échange, reste à faire). À utiliser à chaque passage matin, midi et soir après relecture de la messagerie et de l’avancement dans LiveMentor : la date de mise à jour est posée automatiquement et affichée sur la carte. Ne touche ni au journal, ni au coaching, ni au diagnostic. Crée la fiche si l’apprenant est nouveau (nom complet requis).', object({
+    apprenant: text, statut: { type: 'string', enum: ['a_contacter', 'contact_fait', 'diagnostic_fait', 'en_cours', 'oral_prog', 'certifie', 'termine', 'abandon'] },
+    debut: { type: 'string', description: 'Début de formation AAAA-MM-JJ' }, fin: { type: 'string', description: 'Fin de formation AAAA-MM-JJ' },
+    deposes: { type: 'number', description: 'Livrables déposés sur la plateforme, de 0 à 5' },
+    etapes: { type: 'array', maxItems: 5, items: { type: 'boolean' }, description: 'Les 5 livrables dans l’ordre : carte empathique, concurrence, canaux de communication, campagne marketing, analyse de campagne. true = envoyé ou déposé.' },
+    oral: { type: 'string', description: 'Date et heure de l’oral AAAA-MM-JJTHH:MM, ou vide' },
+    oral_statut: { type: 'string', enum: ['programme', 'passe_resultats_attente', 'certifie', 'a_reprogrammer', ''] },
+    prochain_suivi: { type: 'string', description: 'Prochain suivi AAAA-MM-JJTHH:MM, ou vide' },
+    dernier_echange: text, reste_a_faire: text, archive: { type: 'boolean' },
+  }, ['apprenant']), false),
   tool('livementor_noter', 'LiveMentor : ajouter une note au journal de suivi d’un apprenant (ex. synthèse d’une visio). N’efface rien.', object({ apprenant: text, texte: text, date: { type: 'string', description: 'AAAA-MM-JJ' }, source: { type: 'string', enum: ['visio', 'message', 'agent'] } }, ['apprenant', 'texte']), false),
   tool('agenda_importer', 'Recopier dans l’agenda du QG les événements d’un agenda qui n’a pas d’adresse iCal (ex. agenda Decathlon lu avec Google Agenda). Remplace tous les événements déjà importés de cette source entre du et au. Lecture seule ailleurs : ne touche ni aux clients ni à la compta.', object({
     source: text, du: text, au: text,
@@ -288,7 +298,7 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
-  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails et tes messageries »). Gmail, Proton et la messagerie LiveMentor ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé. Donne message_id dès que tu le connais : c’est lui qui permet d’agir sur le bon mail quand Amely clique « Supprimer », « Se désabonner » ou « C’est traité · archiver » dans le QG. À chaque passage (matin, midi, soir), dépose systématiquement pour chaque mail une synthese de 2 à 4 phrases (ce que dit le mail, ce qui est demandé à Amely, l’échéance) et un verdict : traiter_ici si tout ce qu’il faut savoir est dans la synthèse et qu’elle peut décider depuis le QG, a_lire s’il faut ouvrir le mail en entier (dis pourquoi dans la synthèse). Ajoute lien quand il y a une URL directe vers le mail ou l’action (questionnaire, facture…), et echeance (AAAA-MM-JJ) quand le mail en porte une. Le but : Amely ne doit pas avoir à ouvrir sa boîte pour comprendre un mail.', object({
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails et tes messageries »). Gmail, Proton et la messagerie LiveMentor ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Avec fusionner: true, les items déposés s’ajoutent à la synthèse existante (même boîte + expéditeur + objet = remplacé) sans effacer les autres mails : à utiliser pour ajouter les messages LiveMentor entre deux passages complets. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé. Donne message_id dès que tu le connais : c’est lui qui permet d’agir sur le bon mail quand Amely clique « Supprimer », « Se désabonner » ou « C’est traité · archiver » dans le QG. À chaque passage (matin, midi, soir), dépose systématiquement pour chaque mail une synthese de 2 à 4 phrases (ce que dit le mail, ce qui est demandé à Amely, l’échéance) et un verdict : traiter_ici si tout ce qu’il faut savoir est dans la synthèse et qu’elle peut décider depuis le QG, a_lire s’il faut ouvrir le mail en entier (dis pourquoi dans la synthèse). Ajoute lien quand il y a une URL directe vers le mail ou l’action (questionnaire, facture…), et echeance (AAAA-MM-JJ) quand le mail en porte une. Le but : Amely ne doit pas avoir à ouvrir sa boîte pour comprendre un mail.', object({
     items: { type: 'array', maxItems: 60, items: object({
       boite: { type: 'string', enum: ['gmail', 'proton', 'livementor'] }, de: text, sujet: text, apercu: text,
       synthese: { type: 'string', description: 'Synthèse du mail en 2 à 4 phrases : ce qu’il dit, ce qui est demandé à Amely, l’échéance ; si verdict a_lire, dire pourquoi il faut l’ouvrir' },
@@ -300,6 +310,7 @@ const TOOLS = [
       message_id: { type: 'string', description: 'Identifiant du message dans Gmail, Proton ou LiveMentor, pour pouvoir le supprimer, désabonner son expéditeur ou l’archiver à la demande d’Amely' },
       brouillon_reponse: { type: 'string', description: 'Pour un message LiveMentor à répondre : brouillon de réponse préparé selon le playbook, qu’Amely validera ou ajustera en session de travail. Jamais d’envoi sans sa validation explicite.' },
     }, ['boite', 'sujet', 'categorie']) },
+    fusionner: { type: 'boolean', description: 'true = ajouter à la synthèse existante sans effacer les autres mails' },
   }, ['items']), false),
   tool('mails_actions_lire', 'Lire les actions mails demandées par Amely dans le QG (boutons et champ d’annotation de la carte « Tes mails et tes messageries ») et encore en attente. Quatre types : supprimer = mettre le mail à la corbeille dans sa boîte ; desabonner = désabonner Amely de la newsletter de l’expéditeur ET mettre ce mail à la corbeille ; archiver (« C’est traité ») = archiver le mail, retiré de la boîte de réception mais conservé, jamais supprimé ; annoter = Amely a écrit une annotation libre sur ce mail (« rappeler le 20 », « répondre après la visio de Vanessa », « mettre une date limite vendredi »…) : interprète-la à ton passage sur ses mails et crée ce qu’elle demande, rappel ou tâche datée dans le QG (alfred_noter avec titre et échéance), événement d’agenda si c’est un rendez-vous, échéance du mail si elle demande une date limite, puis marque l’action terminée avec un résultat qui dit ce qui a été créé et pour quand (ce résultat reste affiché sous le mail). Le QG n’a pas d’accès direct Gmail/Proton : c’est à Muse d’exécuter chaque action (par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est le bon mail), puis de la marquer terminée avec mails_actions_terminer. Lecture seule.', object({})),
   tool('mails_actions_terminer', 'Marquer des actions mails demandées par Amely (supprimer, desabonner, archiver, annoter) comme terminées ou en échec, après les avoir réellement faites (corbeille jamais définitive ; désabonnement + corbeille ; archivage sans suppression ; annotation interprétée et rappel/tâche/échéance créé). Une action supprimer, desabonner ou archiver terminée retire aussi le mail de la synthèse affichée dans le QG ; une annotation terminée laisse le mail en place et affiche ton resultat sous l’annotation, donc écris-le pour Amely (« Rappel créé pour le 20 décembre », « Échéance mise au vendredi 19 »…). Les id viennent de mails_actions_lire.', object({
@@ -455,7 +466,7 @@ async function callTool(name, args, blob) {
       note: 'Les éléments auto:… viennent des factures, échéances, clients et messages. agenda_7_jours contient TOUS ses rendez-vous (Google Agenda, LiveMentor avec le nom de l’apprenant, rendez-vous du QG) : ne dis jamais qu’elle n’a aucun rendez-vous sans l’avoir regardé. Ne remets pas en priorité du jour un élément de repousse_a_demain_par_amely avant sa date.',
     }
   }
-  if (name === 'livementor_lire' || name === 'livementor_preparer_rdv' || name === 'livementor_noter') {
+  if (name === 'livementor_lire' || name === 'livementor_preparer_rdv' || name === 'livementor_noter' || name === 'livementor_maj_eleve') {
     const lmMod = require('./livementor.cjs')
     const { data: lm } = await lmMod.readLivementor(blob)
     const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -483,6 +494,36 @@ async function callTool(name, args, blob) {
         aProposer: (args.a_proposer || []).map(q => court(q, 300)).filter(Boolean).slice(0, 5), prepareLe: nowParis() }
       await lmMod.updateLivementor(blob, data => ({ ...data, apprenants: data.apprenants.map(a => a.id === cible.id ? { ...a, prepaRdv: prepa } : a) }))
       return { fiche_deposee: true, apprenant: cible.nom, rdv: args.rdv }
+    }
+    if (name === 'livementor_maj_eleve') {
+      const court = (v, n) => String(v || '').trim().slice(0, n)
+      const dt = v => /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(v || '')) ? String(v) : ''
+      let cible = null
+      try { cible = trouver(args.apprenant) } catch { cible = null }
+      const maj = a => {
+        const suivi = { ...(a.suivi || {}) }
+        if (args.debut !== undefined) suivi.debut = dt(args.debut).slice(0, 10)
+        if (args.fin !== undefined) suivi.fin = dt(args.fin).slice(0, 10)
+        if (args.deposes !== undefined) suivi.deposes = Math.max(0, Math.min(5, Math.round(Number(args.deposes) || 0)))
+        if (Array.isArray(args.etapes)) suivi.etapes = args.etapes.slice(0, 5).map(Boolean)
+        if (args.oral !== undefined) suivi.oral = dt(args.oral)
+        if (args.oral_statut !== undefined) suivi.oralStatut = court(args.oral_statut, 40)
+        if (args.prochain_suivi !== undefined) suivi.prochainSuivi = dt(args.prochain_suivi)
+        if (args.dernier_echange !== undefined) suivi.dernierEchange = court(args.dernier_echange, 400)
+        if (args.reste_a_faire !== undefined) suivi.resteAFaire = court(args.reste_a_faire, 400)
+        suivi.majLe = nowParis()
+        return { ...a, ...(args.statut && { statut: args.statut }), ...(args.archive !== undefined && { archive: args.archive === true }),
+          ...(suivi.oral && { certification: suivi.oral.slice(0, 10) }), ...(suivi.prochainSuivi && { prochain: suivi.prochainSuivi.slice(0, 10) }), suivi }
+      }
+      if (cible) {
+        await lmMod.updateLivementor(blob, data => ({ ...data, apprenants: data.apprenants.map(a => a.id === cible.id ? maj(a) : a) }))
+        return { carte_mise_a_jour: true, apprenant: cible.nom, maj_le: nowParis() }
+      }
+      const nom = court(args.apprenant, 120)
+      if (!nom.includes(' ')) throw fail('Apprenant introuvable : ' + args.apprenant + '. Pour créer une fiche, donne le nom complet.')
+      const id = nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '-' + randomBytes(2).toString('hex')
+      await lmMod.updateLivementor(blob, data => ({ ...data, apprenants: [...data.apprenants, maj({ id, nom, statut: 'en_cours', format: '3_classique', journal: [], taches: [], indicateurs: [] })] }))
+      return { carte_creee: true, apprenant: nom, maj_le: nowParis() }
     }
     const cible = trouver(args.apprenant)
     const texte = String(args.texte || '').trim().slice(0, 4000)
@@ -654,8 +695,16 @@ async function callTool(name, args, blob) {
       categorie: x.categorie === 'info' ? 'a_jeter' : x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
       messageId: String(x.message_id || '').slice(0, 200),
     }))
-    await updateCrm(blob, c => ({ ...c, mailsSynthese: { majLe: nowParis(), items } }))
-    return { synthese_deposee: true, mails: items.length, a_repondre: items.filter(x => x.categorie === 'a_repondre').length, a_trier: items.filter(x => x.categorie === 'a_trier').length, a_jeter: items.filter(x => x.categorie === 'a_jeter').length }
+    let total = items
+    await updateCrm(blob, c => {
+      if (args.fusionner === true) {
+        const cle = m => m.boite + '|' + (m.messageId || (m.de + '|' + m.sujet).toLowerCase())
+        const nouvelles = new Set(items.map(cle))
+        total = [...items, ...(c.mailsSynthese?.items || []).filter(m => !nouvelles.has(cle(m)))].slice(0, 60)
+      }
+      return { ...c, mailsSynthese: { majLe: nowParis(), items: total } }
+    })
+    return { synthese_deposee: true, mails: total.length, a_repondre: total.filter(x => x.categorie === 'a_repondre').length, a_trier: total.filter(x => x.categorie === 'a_trier').length, a_jeter: total.filter(x => x.categorie === 'a_jeter').length }
   }
   if (name === 'mails_actions_lire') {
     const { data: crm } = await readCrm(blob)

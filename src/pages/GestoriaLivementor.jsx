@@ -14,6 +14,11 @@ const label = (list, v) => list.find(([k]) => k === v)?.[1] || (v ? String(v).re
 const d = v => v ? formatDate(String(v).slice(0, 10)) : '—'
 const first = nom => String(nom || '').split(' ')[0]
 const openTasks = a => (a.taches || []).filter(t => !t.fait)
+// Process commun à tous les élèves (Amely, 11 déc. 2026) : diagnostic,
+// suivis + messagerie, 5 livrables, oral, résultats, suivi jusqu'à la fin.
+export const LIVRABLES = ['Carte empathique', 'Concurrence', 'Canaux de communication', 'Campagne marketing', 'Analyse de campagne']
+const ORAL_LABEL = { programme: 'Oral programmé', passe_resultats_attente: 'Oral passé · résultats en attente', certifie: 'Certifié', a_reprogrammer: 'Oral à reprogrammer' }
+const dt = v => v ? d(v) + (String(v).length > 10 ? ' à ' + String(v).slice(11, 16) : '') : ''
 const LINKS = [['driveUrl', 'Drive'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['site', 'Site'], ['linkedin', 'LinkedIn']]
 const href = u => !u ? null : /^https?:\/\//.test(u) ? u : 'https://' + u
 
@@ -43,6 +48,10 @@ export default function GestoriaLivementor({ crm, openId = null }) {
   const e = livementorEstimate(crm?.livementor, today)
   const orals = list.filter(a => !a.archive && a.certification && a.certification >= today).sort((a, b) => a.certification.localeCompare(b.certification))
   const tasks = list.filter(a => !a.archive).reduce((s, a) => s + openTasks(a).length, 0)
+  const estTermine = a => a.archive || a.statut === 'termine' || a.statut === 'abandon'
+  const parSuivi = (a, b) => ((a.suivi?.prochainSuivi || a.prochain || '9999')).localeCompare(b.suivi?.prochainSuivi || b.prochain || '9999') || a.nom.localeCompare(b.nom)
+  const actifs = list.filter(a => !estTermine(a)).sort(parSuivi)
+  const termines = list.filter(estTermine).sort((a, b) => a.nom.localeCompare(b.nom))
 
   const update = (id, patch, msg = 'Fiche mise à jour.') => store.save(data => ({ ...data, apprenants: data.apprenants.map(a => a.id === id ? { ...a, ...(typeof patch === 'function' ? patch(a) : patch) } : a) }), msg)
   const add = () => {
@@ -68,6 +77,16 @@ export default function GestoriaLivementor({ crm, openId = null }) {
       <div><span>Gagné ce mois-ci</span><strong>{e ? money(e.estimate) : '—'}</strong><small>{e ? e.actifs + ' apprenants facturables' : 'pas encore de relevé'}</small></div>
       <div><span>Prochain oral</span><strong>{orals[0] ? d(orals[0].certification) : '—'}</strong><small>{orals[0] ? first(orals[0].nom) + (orals.length > 1 ? ' · +' + (orals.length - 1) : '') : 'aucun programmé'}</small></div>
       <div className={tasks ? 'warn' : ''}><span>Tâches ouvertes</span><strong>{tasks}</strong><small>tous apprenants</small></div>
+    </section>
+
+    <section className="lm-cartes-bloc">
+      <h2>Mes élèves en cours <span>{actifs.length}</span></h2>
+      {actifs.length === 0 ? <p className="mgc-muted">Aucun élève actif pour le moment.</p> :
+        <div className="lm-cartes">{actifs.map(a => <CarteEleve key={a.id} a={a} today={today} rdv={rdvs[a.id]} onOpen={() => setSel(a.id)} />)}</div>}
+      {termines.length > 0 && <details className="lm-termines">
+        <summary>Formations terminées · {termines.length} (mis de côté)</summary>
+        <div className="lm-cartes">{termines.map(a => <CarteEleve key={a.id} a={a} today={today} onOpen={() => setSel(a.id)} termine />)}</div>
+      </details>}
     </section>
 
     <div className="lm-body">
@@ -99,6 +118,41 @@ export default function GestoriaLivementor({ crm, openId = null }) {
       </main>
     </div>
   </div>
+}
+
+// Carte par élève, lisible d'un coup d'œil (demande d'Amely, 11 déc. 2026) :
+// début → fin, livrables x/5 et les 5 étapes, oral, prochain suivi,
+// dernier échange, reste à faire, date de dernière mise à jour.
+// Mise à jour par les passages matin/midi/soir via livementor_maj_eleve.
+function CarteEleve({ a, today, rdv, onOpen, termine }) {
+  const sv = a.suivi || {}
+  const deposes = sv.deposes ?? null
+  const etapes = Array.isArray(sv.etapes) ? sv.etapes : null
+  const oral = sv.oral || a.certification || ''
+  const oralStatut = sv.oralStatut || (oral && oral.slice(0, 10) < today ? 'passe_resultats_attente' : oral ? 'programme' : '')
+  const suivi = sv.prochainSuivi || rdv || (a.prochain && a.prochain >= today ? a.prochain : '')
+  const alertes = []
+  if (!termine && oral && oral.slice(0, 10) >= today && deposes !== null && deposes < 5) alertes.push('Livrables à déposer avant l’oral')
+  if (!termine && oralStatut === 'passe_resultats_attente') alertes.push('Résultats de l’oral en attente')
+  return <article className={'lm-carte' + (termine ? ' terminee' : '')} onClick={onOpen} role="button" tabIndex={0}
+    onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onOpen() } }} aria-label={'Ouvrir la fiche de ' + a.nom}>
+    <header><span className="lm-avatar">{first(a.nom)[0]}</span>
+      <div><strong>{a.nom}</strong>
+        <small>{sv.debut || sv.fin ? d(sv.debut) + ' → ' + d(sv.fin) : label(STATUTS, a.statut)}</small></div>
+      {deposes !== null && <b className="lm-carte-x5" title="Livrables déposés sur la plateforme">{deposes}/5</b>}</header>
+    <ol className="lm-etapes">{LIVRABLES.map((nom, i) => {
+      const fait = etapes ? !!etapes[i] : deposes !== null && i < deposes
+      return <li key={nom} className={fait ? 'fait' : ''}><span aria-hidden="true">{fait ? '✓' : '○'}</span>{nom}</li>
+    })}</ol>
+    <dl className="lm-carte-infos">
+      {oral && <div><dt>Oral</dt><dd>{dt(oral)}{oralStatut && ORAL_LABEL[oralStatut] ? ' · ' + ORAL_LABEL[oralStatut] : ''}</dd></div>}
+      {suivi && <div><dt>Prochain suivi</dt><dd>{dt(suivi)}</dd></div>}
+      {sv.dernierEchange && <div><dt>Dernier échange</dt><dd>{sv.dernierEchange}</dd></div>}
+      {sv.resteAFaire && <div><dt>Reste à faire</dt><dd>{sv.resteAFaire}</dd></div>}
+    </dl>
+    {alertes.map(x => <p key={x} className="lm-carte-alerte">⚠️ {x}</p>)}
+    <footer>{sv.majLe ? 'Mis à jour le ' + dt(sv.majLe) : 'Pas encore de mise à jour datée'} · Cliquer pour la fiche</footer>
+  </article>
 }
 
 // Fiche de préparation du prochain rendez-vous, déposée la veille au soir par l'agent LiveMentor.

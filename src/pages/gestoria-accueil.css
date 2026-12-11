@@ -817,3 +817,47 @@
   .mat-chiffre-nb { font-size: 28px; }
   .mat-chiffre-titres strong { font-size: 14px; }
 }
+
+/* ===== Mobile 360-390px, deuxième retour d'Amely (11 déc. 2026) :
+   « chiffres superposés, les cartes sortent du cadre ». Causes : titre
+   long + gros chiffre sur la même ligne dans une demi-carte, grille
+   semaine en minmax(215px), valeurs CA en nowrap. Correctifs : le
+   chiffre passe sur sa propre ligne, tout est borné à 100 %. ===== */
+html, body { overflow-x: clip; max-width: 100%; }
+.mat { width: 100%; }
+.mat-cartes, .mat-semaine, .mat-ca-totaux, .mat-ca-graph { min-width: 0; max-width: 100%; }
+@media (max-width: 640px) {
+  .mat-chiffre-tete { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .mat-chiffre-nb { grid-column: 1 / -1; margin: 2px 0 0; font-size: 34px; line-height: 1.05; }
+  .mat-chiffre-titres strong { overflow-wrap: anywhere; }
+  .mat-repartition { display: grid; gap: 2px; }
+  .mat-semaine { grid-template-columns: minmax(0, 1fr); }
+  .mat-jour-liste .mat-heure { min-width: 0; }
+  .mat-ca-col.courant .mat-ca-valeur { white-space: normal; text-align: center; overflow-wrap: anywhere; }
+  .mat-ca-total strong { font-size: 21px; }
+  .mat-hero h1 { overflow-wrap: anywhere; }
+  .mat-agenda li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .mat-heure { font-size: 13px; }
+  .mat-carte > header { flex-wrap: wrap; }
+  .mat-vue { margin-left: auto; }
+}
+@media (max-width: 400px) {
+  .mat { padding-inline: 8px; }
+  .mat-cartes { gap: 8px; }
+  .mat-chiffre { padding: 10px; }
+  .mat-chiffre-nb { font-size: 30px; }
+  .mat-ca-totaux { grid-template-columns: minmax(0, 1fr); }
+  .mat-ca-total:last-child { grid-column: auto; }
+}
+
+/* Filtres messagerie + thème dans la fiche mails (11 déc. 2026). */
+.mat-filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.mat-filtres button { font: inherit; font-size: 14px; font-weight: 700; color: #103c42;
+  background: rgba(255,255,255,.8); border: 1px solid #9fd3c7; border-radius: 999px;
+  padding: 7px 14px; min-height: 40px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.mat-filtres button.actif { background: #2e7d72; border-color: #2e7d72; color: #fff; }
+.mat-filtres button.actif .mat-dot { background: #fff !important; }
+.mat-repartition-boites { margin-top: 4px; font-size: 13px; }
+@media (max-width: 640px) {
+  .mat-filtres button { flex: 1 1 auto; justify-content: center; font-size: 13.5px; padding: 7px 10px; }
+}
