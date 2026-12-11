@@ -2,14 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { DOMAINES, creeApresReset, dateDe, domaineDe, titreDe } from '../lib/gestoria-reset.mjs'
 import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
-import AValider, { propositionsAValider } from './AValider.jsx'
+import { Proposition, propositionsAValider } from './AValider.jsx'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
 // en haut, deux petites cartes-chiffres côte à côte — « Tes mails » et
 // « Tes tâches du jour » — repliées par défaut, on clique pour traiter ;
-// en dessous, « Ton agenda du jour » en pleine largeur, visible d'emblée ;
-// plus la file « À valider ». Pas de grand défilement sur ordinateur.
+// en dessous, « Ton agenda du jour » en pleine largeur, visible d'emblée.
+// Pas de bloc « À valider » autonome en haut (demande d'Amely) : les
+// propositions en attente vivent dans « Tes tâches du jour », comptées dans
+// le chiffre et affichées en premier dans le détail déplié.
+// Pas de grand défilement sur ordinateur.
 // Mails : Gmail/Proton ne sont pas branchés au QG. Muse les lit de son côté
 // et dépose ici une synthèse triée (outil MCP mails_synthese), datée.
 // Sans dépôt, état vide honnête, aucun compteur simulé.
@@ -187,22 +190,38 @@ function Taches({ crm, saveCrm, canSave, today }) {
   const parDomaine = Object.keys(DOMAINES)
     .map(d => [d, taches.filter(t => domaineDe(t) === d)])
     .filter(([, liste]) => liste.length)
-  const repartition = <p className="mat-repartition">{taches.length
-    ? parDomaine.map(([d, liste]) => <span key={d}><Chip domaine={d} /> <strong>{liste.length}</strong></span>)
+  // Les propositions « À valider » sont des tâches comme les autres :
+  // comptées dans le chiffre, affichées en premier dans le détail.
+  const propositions = propositionsAValider(crm)
+  const total = taches.length + propositions.length
+  const repartition = <p className="mat-repartition">{total
+    ? <>
+        {propositions.length > 0 && <span>✅ <strong>{propositions.length}</strong> à valider</span>}
+        {parDomaine.map(([d, liste]) => <span key={d}><Chip domaine={d} /> <strong>{liste.length}</strong></span>)}
+      </>
     : <span>Rien de daté pour aujourd’hui, tout est à jour.</span>}</p>
   return <CarteChiffre icone="🎈" titre="Tes tâches du jour"
-    sousTitre={taches.length ? 'Choses à faire, clique pour traiter' : 'Ce que tu dois faire aujourd’hui'}
-    nombre={taches.length} detail={repartition}>
-    {!taches.length
+    sousTitre={total ? 'Choses à faire, clique pour traiter' : 'Ce que tu dois faire aujourd’hui'}
+    nombre={total} detail={repartition}>
+    {!total
       ? <p className="mat-vide">Tout est à jour, tu peux souffler.</p>
-      : parDomaine.map(([d, liste]) => <div key={d} className="mat-groupe">
+      : <>
+        {propositions.length > 0 && <div className="mat-groupe">
+          <h3>✅ À valider <span className="mat-nb">{propositions.length}</span></h3>
+          <p className="mat-vide">Déposé par Muse, pas encore publié. Valide pour publier dans l’espace de la cliente, modifie le texte avant si besoin, ou écarte.</p>
+          <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 10 }}>
+            {propositions.map(p => <Proposition key={p.id} p={p} crm={crm} saveCrm={saveCrm} canSave={canSave} prefixeTitre="À valider : " />)}
+          </ul>
+        </div>}
+        {parDomaine.map(([d, liste]) => <div key={d} className="mat-groupe">
           <h3>{DOMAINES[d].label} <span className="mat-nb">{liste.length}</span></h3>
           <ul className="mat-liste mat-taches">{liste.map(t => <li key={t.id}>
             <input type="checkbox" aria-label={'Fait : ' + titreDe(t)} disabled={!canSave} onChange={() => cocher(t)} />
-            <span className="mat-texte"><strong className="mat-titre" title={titreDe(t)}>{titreDe(t)}</strong>
+            <span className="mat-texte"><strong className="mat-titre">{titreDe(t)}</strong>
               <small className="mat-titre">{[dateDe(t) < today ? 'depuis le ' + dateLisible(dateDe(t)) : '', t.detail].filter(Boolean).join(' · ')}</small></span>
           </li>)}</ul>
         </div>)}
+      </>}
   </CarteChiffre>
 }
 
@@ -236,16 +255,16 @@ function SuiviReplie({ crm, today, onGo }) {
 export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
   const today = todayInSpain()
   const nbValider = propositionsAValider(crm).length
-  const nbTaches = useMemo(() => tableau(crm.taches).filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today).length, [crm, today])
+  const nbTaches = useMemo(() => tableau(crm.taches).filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today).length + nbValider, [crm, today, nbValider])
   return <main className="mat">
     <header className="mat-hero">
       <p className="mat-date">{dateLisible(today)}</p>
       <h1>{salut()} Amely ☀️</h1>
-      <p className="mat-sous">{nbTaches || nbValider
-        ? [nbTaches && nbTaches + ' tâche' + (nbTaches > 1 ? 's' : '') + ' aujourd’hui', nbValider && nbValider + ' à valider'].filter(Boolean).join(' · ') + '. On y va en douceur.'
+      <p className="mat-sous">{nbTaches
+        ? nbTaches + ' tâche' + (nbTaches > 1 ? 's' : '') + ' aujourd’hui'
+          + (nbValider ? ', dont ' + nbValider + ' à valider' : '') + '. On y va en douceur.'
         : 'Tout est à jour. Belle journée à toi.'}</p>
     </header>
-    <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} />
     <div className="mat-cartes">
       <Mails crm={crm} />
       <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today} />

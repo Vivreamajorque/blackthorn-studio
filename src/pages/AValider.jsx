@@ -22,7 +22,7 @@ const apercu = p => {
   return ''
 }
 
-function Proposition({ p, crm, saveCrm, canSave }) {
+export function Proposition({ p, crm, saveCrm, canSave, prefixeTitre = '' }) {
   const [edit, setEdit] = useState(null)
   const [erreur, setErreur] = useState('')
   const client = (crm.clients || []).find(c => c.id === p.clientId)
@@ -37,7 +37,7 @@ function Proposition({ p, crm, saveCrm, canSave }) {
   const refuser = () => saveCrm(d => refuserProposition(d, p.id), 'Proposition écartée, rien n’a été publié.')
   return <li style={{ border: '1px solid #e7dcc4', borderRadius: 12, padding: 12, background: '#fffdf8', listStyle: 'none' }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
-      <strong>{p.titre || TYPE_LABEL[p.type] || p.type}</strong>
+      <strong>{prefixeTitre + (p.titre || TYPE_LABEL[p.type] || p.type)}</strong>
       <span style={{ color: '#6b6252', fontSize: 13 }}>{[TYPE_LABEL[p.type], client?.nom, projet?.nom].filter(Boolean).join(' · ')}</span>
     </div>
     {edit === null

@@ -471,14 +471,15 @@
    plus de kaki, texte mer foncé bien contrasté sur fond vert d'eau. */
 .mat-replie[open] { background: #ddefea; border-color: #9fd3c7; color: #103c42; }
 .mat-replie[open] > summary { color: #103c42; }
-/* Tâches du jour compactes : lignes serrées, titres tronqués proprement. */
+/* Tâches du jour compactes : lignes serrées, mais titres en entier
+   (retour d'Amely : les phrases tronquées la gênaient). */
 .mat-taches { gap: 5px; }
 .mat-taches li { padding: 6px 10px; border-radius: 10px; align-items: center; }
 .mat-taches .mat-texte { gap: 0; }
 .mat-taches strong { font-size: 14px; line-height: 1.25; }
 .mat-taches small { font-size: 12px; line-height: 1.25; }
 .mat-taches input[type="checkbox"] { width: 18px; height: 18px; }
-.mat-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mat-titre { white-space: normal; overflow-wrap: anywhere; }
 
 /* Disposition demandée par Amely (11 déc. 2026) : petites cartes-chiffres
    côte à côte en haut (repliées, clic pour traiter), agenda pleine largeur
