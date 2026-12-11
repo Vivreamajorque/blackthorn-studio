@@ -5,6 +5,8 @@ import DevisTab from './GestoriaDevis'
 import { printDocument, missingForInvoice, adresseClient } from '../lib/gestoria-documents.mjs'
 import { lienEspace, lienApercuEspace } from '../lib/espace-url.mjs'
 import FicheClienteResume from './FicheClienteResume.jsx'
+import AValider from './AValider.jsx'
+import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
 import './gestoria-clients.css'
 
 export const PROJECT_STATUS = {
@@ -666,7 +668,7 @@ function ProjectCard({ p, client, journal = [], canSave, toggle, onEdit, onShare
   return <section className={'fc-proj' + (actif ? '' : ' off')}>
     <header className="fc-proj-head">
       <div className="mgc-row"><ProjectBadge status={p.statut} /><h3>{p.nom}</h3></div>
-      <span className="mgc-muted">{[p.etape, p.montantCents > 0 && money(p.montantCents) + ' HT', p.actions.length && done + ' / ' + p.actions.length + ' actions'].filter(Boolean).join(' · ')}</span>
+      <span className="mgc-muted">{[(p.plan?.[indexEtapeEnCours(p, today)]?.titre || p.etape), p.montantCents > 0 && money(p.montantCents) + ' HT', p.actions.length && done + ' / ' + p.actions.length + ' actions'].filter(Boolean).join(' · ')}</span>
     </header>
     {p.actions.length > 0 && <div className="fc-bar" aria-hidden="true"><div style={{ width: Math.round(done / p.actions.length * 100) + '%' }} /></div>}
     <div className="fc-vues" role="tablist">
@@ -790,17 +792,22 @@ function ClientPage({ client, crm, entries, saveCrm, saveWorkspace, canSave, onB
         <div className="mgc-muted">{[client.raisonSociale !== client.nom && client.raisonSociale, client.pays, client.nif, client.tarifJourCents ? money(client.tarifJourCents) + ' / jour' : '', client.canal && 'arrivé via ' + client.canal].filter(Boolean).join(' · ')}</div>
       </div></div>
       <div className="fc-head-act">
-        <a className="fc-btn" href={lienApercuEspace(client.portalToken)} target="_blank" rel="noopener noreferrer">Voir son espace (aperçu) ↗</a>
+        <a className="fc-btn" href={lienApercuEspace(client.portalToken)} target="_blank" rel="noopener noreferrer">Voir son espace ↗</a>
         <button className="fc-btn" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Lien copié ✓' : 'Copier son lien'}</button>
         <button className="fc-btn" disabled={!canSave} onClick={() => setEditClient(true)}>Modifier la fiche</button>
         <button className="fc-btn fc-btn-main" disabled={!canSave} onClick={() => setInvoiceFor({})}>+ Facture</button>
       </div>
     </section>
     <AFacturer client={client} crm={crm} invoices={invoices} canSave={canSave} onInvoice={x => setInvoiceFor(x)} />
-    <FicheClienteResume client={client} projects={[]} messages={[]} />
-<ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
-      onTab={t => { setTab(t); setTimeout(() => document.getElementById('mgc-tabs')?.scrollIntoView({ behavior: 'smooth' }), 0) }}
-      onIndicateurs={() => setEditIndic(true)} />
+    <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} clientId={client.id} />
+    <FicheClienteResume client={client} projects={projects} canSave={canSave} onToggleAction={toggle}
+      onEtapeEnCours={(p, etape) => saveCrm(data => ({ ...data, projets: data.projets.map(x => x.id === p.id ? { ...x, etape: etape.titre } : x) }), 'Étape en cours : ' + etape.titre)} />
+    <details className="fc-replie">
+      <summary>Argent, messages et suivi</summary>
+      <ClientSummary client={client} crm={crm} saveCrm={saveCrm} entries={entries} invoices={invoices} projects={projects} canSave={canSave}
+        onTab={t => { setTab(t); setTimeout(() => document.getElementById('mgc-tabs')?.scrollIntoView({ behavior: 'smooth' }), 0) }}
+        onIndicateurs={() => setEditIndic(true)} />
+    </details>
     <div className="mgc-tabs fc-tabs" id="mgc-tabs" role="tablist">
       {[['projets', 'Projets (' + projects.length + ')'], ['devis', 'Devis (' + (crm.devis || []).filter(d => d.clientId === client.id).length + ')'], ['factures', 'Factures (' + invoices.length + ')'], ['infos', 'Infos']].map(([k, l]) =>
         <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}

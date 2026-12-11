@@ -1,69 +1,104 @@
-import React from 'react'
-import { creeApresReset, dateDe, titreDe } from '../lib/gestoria-reset.mjs'
+import React, { useState } from 'react'
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
+import { indexEtapeEnCours, statutEtape } from '../lib/gestoria-etapes.mjs'
 
-// Fiche cliente rangée (Vanessa, Nisha, toutes les clientes) — reset 10 déc. 2026.
-// Aucune ancienne relance automatique ; tout est daté ; rien n'est inventé :
-// les sections sans donnée dans le QG affichent un état honnête.
-const tableau = (v) => (Array.isArray(v) ? v : [])
-const fait = (i) => i?.fait || i?.termine || i?.statut === 'fait' || i?.statut === 'termine' || i?.statut === 'valide'
-const dateLisible = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
-const heureDe = (i) => { const m = String(i?.heure || i?.debut || i?.start || '').match(/(\d{1,2})[:h](\d{2})/); return m ? ' à ' + m[1].padStart(2, '0') + ' h ' + m[2] : '' }
+// Fiche cliente allégée (11 décembre 2026) : les étapes du devis en cartes
+// de travail — une carte par étape (titre, période, statut, ce que fait
+// Amely, ce que fait la cliente, actions en cours). L'étape en cours est
+// ouverte et en évidence, les autres repliées. Rien d'autre en haut :
+// l'argent, les messages et le détail vivent plus bas, repliés.
 
-function Bloc({ titre, children, vide }) {
-  return <section style={{ border: '1px solid #e7dcc4', borderRadius: 14, padding: 14, background: '#fffdf8' }}>
-    <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>{titre}</h3>
-    {children || <p style={{ margin: 0, color: '#6b6252' }}>{vide}</p>}
-  </section>
-}
-function Liste({ items, suffixe }) {
-  if (!items.length) return null
-  return <ul style={{ margin: 0, paddingLeft: 18 }}>{items.map((i, n) => <li key={i.id || n}>{dateLisible(dateDe(i))}{heureDe(i)} — {titreDe(i)}{suffixe ? suffixe(i) : ''}</li>)}</ul>
+const tableau = v => (Array.isArray(v) ? v : [])
+const STATUT = {
+  faite: ['Faite ✓', '#2f6b4f', '#dcf0e4'],
+  en_cours: ['En cours', '#103c42', '#cfe8e2'],
+  a_venir: ['À venir', '#6b6252', '#f1ead9'],
 }
 
-export default function FicheClienteResume({ client = {}, projects = [], messages = [] }) {
+function ActionsEtape({ projet, actions, canSave, onToggle }) {
+  if (!actions.length) return null
+  const ligne = a => <li key={a.id} style={{ listStyle: 'none' }}>
+    <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: a.pour === 'amely' ? 'pointer' : 'default' }}>
+      <input type="checkbox" checked={a.fait} disabled={!canSave || a.pour !== 'amely'}
+        onChange={() => onToggle(projet, a)} style={{ width: 18, height: 18, accentColor: '#2e7d72', flex: 'none' }} />
+      <span style={a.fait ? { textDecoration: 'line-through', color: '#6b6252' } : undefined}>
+        {a.label}{a.detail && !a.fait ? <small style={{ display: 'block', color: '#6b6252' }}>{a.detail}</small> : null}
+      </span>
+    </label>
+  </li>
+  const mine = actions.filter(a => a.pour === 'amely')
+  const theirs = actions.filter(a => a.pour !== 'amely')
+  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 14, marginTop: 10 }}>
+    {mine.length > 0 && <div><h4 style={{ margin: '0 0 6px' }}>Ton côté</h4>
+      <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 6 }}>{mine.map(ligne)}</ul></div>}
+    {theirs.length > 0 && <div><h4 style={{ margin: '0 0 6px' }}>Son côté</h4>
+      <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 6 }}>{theirs.map(ligne)}</ul></div>}
+  </div>
+}
+
+function CarteEtape({ projet, etape, index, statut, actions, canSave, onToggle, onEtapeEnCours }) {
+  const [ouvert, setOuvert] = useState(statut === 'en_cours')
+  const [label, couleur, fond] = STATUT[statut]
+  const enCours = statut === 'en_cours'
+  return <article style={{
+    border: enCours ? '2px solid #2e7d72' : '1px solid #e7dcc4', borderRadius: 16,
+    padding: enCours ? 18 : 14, background: enCours ? '#f4faf8' : '#fffdf8',
+    opacity: statut === 'a_venir' ? 0.85 : 1,
+    boxShadow: enCours ? '0 10px 26px rgba(46,125,114,.16)' : 'none',
+  }}>
+    <header style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span aria-hidden="true" style={{
+        width: 34, height: 34, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center',
+        fontWeight: 800, background: enCours ? '#2e7d72' : fond, color: enCours ? '#fff' : couleur,
+      }}>{statut === 'faite' ? '✓' : index + 1}</span>
+      <div style={{ flex: 1, minWidth: 180 }}>
+        <strong style={{ fontSize: enCours ? 18 : 16 }}>{etape.titre || 'Étape ' + (index + 1)}</strong>
+        {etape.periode && <div style={{ color: '#6b6252', fontSize: 14 }}>{etape.periode}</div>}
+      </div>
+      <span style={{ background: fond, color: couleur, borderRadius: 999, padding: '3px 12px', fontWeight: 700, fontSize: 13 }}>{label}</span>
+      {!enCours && <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}
+        style={{ background: 'none', border: 0, color: '#2e7d72', fontWeight: 700, cursor: 'pointer' }}>
+        {ouvert ? 'Replier' : 'Voir'}</button>}
+    </header>
+    {(enCours || ouvert) && <div>
+      {etape.amely && <p style={{ margin: '10px 0 0' }}><strong>Tu fais :</strong> {etape.amely}</p>}
+      {etape.client && <p style={{ margin: '6px 0 0' }}><strong>Elle fait :</strong> {etape.client}</p>}
+      <ActionsEtape projet={projet} actions={actions} canSave={canSave} onToggle={onToggle} />
+      {!enCours && onEtapeEnCours && <button type="button" disabled={!canSave} onClick={() => onEtapeEnCours(projet, etape)}
+        style={{ marginTop: 12, background: 'none', border: '1px solid #2e7d72', color: '#2e7d72', borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>
+        C’est l’étape en cours</button>}
+    </div>}
+  </article>
+}
+
+export default function FicheClienteResume({ client = {}, projects = [], canSave, onToggleAction, onEtapeEnCours }) {
   const today = todayInSpain()
-  const projets = tableau(projects)
-  const etapes = projets.flatMap((p) => tableau(p.etapes))
-  const etapeActuelle = etapes.find((e) => !fait(e))
-  const sessions = projets.flatMap((p) => [...tableau(p.sessions), ...tableau(p.visios)])
-    .filter((s) => dateDe(s)).sort((a, b) => dateDe(a).localeCompare(dateDe(b)))
-  const passees = sessions.filter((s) => dateDe(s) < today)
-  const aVenir = sessions.filter((s) => dateDe(s) >= today)
-  const actions = projets.flatMap((p) => [...tableau(p.actions), ...tableau(p.taches)])
-    .filter((a) => !fait(a) && dateDe(a) && creeApresReset(a))
-    .sort((a, b) => dateDe(a).localeCompare(dateDe(b)))
-  const pourAmely = actions.filter((a) => !String(a.qui || a.responsable || '').toLowerCase().includes('client'))
-  const pourCliente = actions.filter((a) => String(a.qui || a.responsable || '').toLowerCase().includes('client'))
-  const envoyes = projets.flatMap((p) => [...tableau(p.livrables), ...tableau(p.documentsPartages)])
-    .filter((d) => dateDe(d)).sort((a, b) => dateDe(b).localeCompare(dateDe(a)))
-  const recus = tableau(messages).filter((m) => dateDe(m) || m.date || m.creeLe)
-  const nonLus = tableau(messages).filter((m) => !m.lu && !m.vu && !m.classe).length
-  const prochaine = aVenir[0]
-  const derniere = passees[passees.length - 1]
-  return <div style={{ display: 'grid', gap: 12, margin: '14px 0' }}>
-    <Bloc titre="Où on en est">
-      <p style={{ margin: 0 }}>
-        Étape actuelle : {etapeActuelle ? titreDe(etapeActuelle) : 'à préciser dans le projet'}<br />
-        Dernière session : {derniere ? dateLisible(dateDe(derniere)) + heureDe(derniere) + ' — ' + titreDe(derniere) : 'aucune session datée enregistrée'}<br />
-        Prochaine session : {prochaine ? dateLisible(dateDe(prochaine)) + heureDe(prochaine) + ' — ' + titreDe(prochaine) : 'aucune session datée à venir'}<br />
-        <strong>Prochaine action : {pourAmely[0] ? dateLisible(dateDe(pourAmely[0])) + ' — ' + titreDe(pourAmely[0]) : prochaine ? 'préparer la session du ' + dateLisible(dateDe(prochaine)) : 'à décider avec Muse, puis la dater ici'}</strong>
-      </p>
-    </Bloc>
-    <Bloc titre="À faire — Amely (daté)" vide="Rien de daté après le reset. Les anciennes relances ne sont plus affichées."><Liste items={pourAmely} /></Bloc>
-    <Bloc titre={'À faire — ' + (client.nom || 'cliente') + ' (daté)'} vide="Rien de daté attendu de la cliente."><Liste items={pourCliente} /></Bloc>
-    <Bloc titre="Sessions de travail" vide="Aucune session datée dans le QG.">
-      {sessions.length ? <><p style={{ margin: '0 0 4px', fontWeight: 700 }}>À venir</p><Liste items={aVenir} suffixe={(s) => s.decisions ? ' · Décisions : ' + s.decisions : ''} />
-      <p style={{ margin: '8px 0 4px', fontWeight: 700 }}>Passées</p><Liste items={passees} suffixe={(s) => (s.decisions ? ' · Décisions : ' + s.decisions : '') + (s.reste ? ' · Reste : ' + s.reste : '')} /></> : null}
-    </Bloc>
-    <Bloc titre="Envoyé / reçu" vide="Aucun livrable partagé daté dans le QG (un envoi hors QG n'apparaît pas ici tant qu'il n'y est pas déposé).">
-      {envoyes.length || recus.length ? <>
-        <Liste items={envoyes} suffixe={(d) => ' · ' + (d.etat || d.statut || 'envoyé')} />
-        <p style={{ margin: '8px 0 0', color: '#6b6252' }}>Reçus de la cliente : {recus.length} élément(s) daté(s) · non classés : {nonLus}. Classe-les ci-dessous (bouton Vu) pour faire retomber le compteur à zéro.</p>
-      </> : null}
-    </Bloc>
-    <Bloc titre="Analyse en continu">
-      <p style={{ margin: 0, color: '#6b6252' }}>{client.analyse || client.synthese || 'Synthèse à alimenter par Muse à partir des conversations et des envois : aucune analyse automatique branchée pour le moment, aucun contenu inventé. L’historique détaillé reste ci-dessous, replié/secondaire.'}</p>
-    </Bloc>
+  const projets = tableau(projects).filter(p => p.statut !== 'livre')
+  const avecPlan = projets.filter(p => tableau(p.plan).length)
+  if (!avecPlan.length) return null
+  return <div style={{ display: 'grid', gap: 16, margin: '14px 0' }}>
+    {avecPlan.map(p => {
+      const enCours = indexEtapeEnCours(p, today)
+      const actions = tableau(p.actions)
+      // Actions rattachées à une étape par leur groupe ; les autres, ouvertes,
+      // vivent dans la carte de l'étape en cours (c'est là qu'on travaille).
+      const actionsDe = (etape, i) => actions.filter(a =>
+        a.groupe ? a.groupe === etape.titre || a.groupe === String(i + 1)
+          : i === enCours && !a.fait)
+      const visio = [...tableau(p.creneaux).filter(c => c.reserve).map(c => c.date), p.prochainRdv]
+        .filter(d => d && d.slice(0, 10) >= today).sort()[0]
+      return <section key={p.id} aria-label={'Étapes de travail · ' + p.nom}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline', marginBottom: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 19 }}>Étapes de travail</h2>
+          <span style={{ color: '#6b6252' }}>{p.nom}
+            {visio ? ' · prochaine visio le ' + new Date(visio.slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + (visio.length > 10 ? ' à ' + visio.slice(11, 16).replace(':', ' h ') : '') : ''}</span>
+        </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {p.plan.map((etape, i) => <CarteEtape key={etape.id || i} projet={p} etape={etape} index={i}
+            statut={statutEtape(i, enCours)} actions={actionsDe(etape, i)}
+            canSave={canSave} onToggle={onToggleAction} onEtapeEnCours={onEtapeEnCours} />)}
+        </div>
+      </section>
+    })}
   </div>
 }

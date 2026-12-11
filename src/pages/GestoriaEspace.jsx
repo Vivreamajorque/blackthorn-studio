@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { money, devisBase } from '../lib/gestoria-crm'
-import { formatDate } from '../lib/gestoria-calendar.mjs'
+import { formatDate, todayInSpain } from '../lib/gestoria-calendar.mjs'
+import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
 import { printDocument } from '../lib/gestoria-documents.mjs'
 import './gestoria-espace.css'
 
@@ -102,7 +103,8 @@ export default function GestoriaEspace({ token }) {
 
 // ---------- Accueil ----------
 function phaseIndex(project) {
-  const i = project.plan.findIndex(e => e.titre && project.etape && e.titre.trim().toLowerCase() === project.etape.trim().toLowerCase())
+  // Étape déduite des dates du plan (le champ etape peut être périmé).
+  const i = indexEtapeEnCours(project, todayInSpain())
   return i < 0 ? 0 : i
 }
 function nextVisio(project) {

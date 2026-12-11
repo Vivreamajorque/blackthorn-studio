@@ -2,6 +2,10 @@
 // Les anciennes relances/propositions restent dans les données métier,
 // mais ne sont plus affichées ni régénérées automatiquement.
 export const RESET_RELANCES_LE = '2026-12-10';
+// File « À valider » : seules les propositions déposées après le reset
+// (10 décembre 2026, mi-journée) sont affichées ; les anciennes restent
+// dans les données sans revenir à l'écran.
+export const PROPOSITIONS_DEPUIS = '2026-12-10T12:03';
 export const GENERATION_AUTOMATIQUE_RELANCES = false;
 
 export const DOMAINES = {

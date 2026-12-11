@@ -241,6 +241,7 @@ const TOOLS = [
   tool('alfred_noter', 'Alfred note quelque chose pour Amely. Sans titre : le texte va dans la boîte d’Alfred, à classer. Avec un titre : crée directement une tâche dans la matrice (quadrant faire / planifier / deleguer / plus_tard). Aucune donnée comptable n’est touchée.', object({
     texte: text, titre: text, detail: text, quadrant: { type: 'string', enum: ['faire', 'planifier', 'deleguer', 'plus_tard'] },
     echeance: { type: 'string', description: 'AAAA-MM-JJ' }, domaine: { type: 'string', enum: ['clients', 'commercial', 'compta', 'communication', 'messages', 'perso', 'autre'] },
+    client: { type: 'string', description: 'Nom de la cliente concernée : la tâche datée devient une session de travail visible dans son bloc de l’agenda du dashboard' },
   }), false),
   tool('alfred_classer', 'Alfred (ou un agent de l’équipe) range : marque des éléments de la boîte comme traités, crée des tâches dans la matrice (le détail peut contenir un brouillon de message à valider), et met à jour la fiche de l’agent. Alfred range sa boîte : marque des éléments comme traités, crée les tâches correspondantes dans la matrice, et peut écrire la priorité du jour, le brief du matin et l’état d’un agent. Ne touche jamais à la compta.', object({
     traites: { type: 'array', items: object({ id: text, resultat: text }, ['id']), maxItems: 50 },
@@ -281,6 +282,13 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories : a_repondre, a_trier, info. Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
+    items: { type: 'array', maxItems: 60, items: object({
+      boite: { type: 'string', enum: ['gmail', 'proton'] }, de: text, sujet: text, apercu: text,
+      categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'info'] },
+      domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication'] }, date: text,
+    }, ['boite', 'sujet', 'categorie']) },
+  }, ['items']), false),
 ]
 
 const nowParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T')
@@ -470,6 +478,12 @@ async function callTool(name, args, blob) {
     if (!dateOk(args.echeance)) throw fail('Date invalide (AAAA-MM-JJ).')
     if (args.titre) {
       const t = newTache({ ...args, quadrant: args.quadrant || 'planifier' }, d)
+      if (args.client) {
+        const { data: crmLu } = await readCrm(blob)
+        const cliente = findClient(crmLu, args.client)
+        if (!cliente) throw fail('Cliente introuvable : ' + args.client)
+        t.clientId = cliente.id; t.domaine = t.domaine || 'clients'
+      }
       const { tacheEnDouble } = await import('../src/lib/gestoria-matrice.mjs')
       let double = false
       await updateCrm(blob, c => (double = tacheEnDouble(t.titre, c.taches, d, args.echeance || null)) ? c : ({ ...c, taches: [...(c.taches || []), t] }))
@@ -607,6 +621,15 @@ async function callTool(name, args, blob) {
     })
     if (!found) throw fail('Tâche introuvable.')
     return { termine: true }
+  }
+  if (name === 'mails_synthese') {
+    const items = (args.items || []).filter(x => x && String(x.sujet || '').trim()).slice(0, 60).map(x => ({
+      id: 'mail_' + randomBytes(6).toString('hex'), boite: x.boite, de: String(x.de || '').slice(0, 120),
+      sujet: String(x.sujet).slice(0, 200), apercu: String(x.apercu || '').slice(0, 400),
+      categorie: x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
+    }))
+    await updateCrm(blob, c => ({ ...c, mailsSynthese: { majLe: nowParis(), items } }))
+    return { synthese_deposee: true, mails: items.length, a_repondre: items.filter(x => x.categorie === 'a_repondre').length, a_trier: items.filter(x => x.categorie === 'a_trier').length }
   }
   if (name === 'resume_activite') {
     const { data } = await readWorkspaceData(blob)

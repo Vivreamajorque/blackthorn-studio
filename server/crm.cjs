@@ -271,6 +271,22 @@ function cleanOrganisation(o) {
   })).filter(b => (b.jours.length || b.date) && b.debut && b.fin && b.debut < b.fin) }
 }
 
+// Synthèse mails du matin : Gmail/Proton ne sont pas branchés au QG, Muse les
+// lit de son côté et dépose ici le tri (à répondre / à trier / pour info), daté.
+function cleanMailsSynthese(m) {
+  m = m && typeof m === 'object' ? m : {}
+  return {
+    majLe: str(m.majLe, 25),
+    items: (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 60).map(x => ({
+      id: str(x.id, 120) || newId('mail'), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
+      de: str(x.de, 120), sujet: str(x.sujet, 200).trim(), apercu: str(x.apercu, 400),
+      categorie: oneOf(x.categorie, ['a_repondre', 'a_trier', 'info'], 'a_trier'),
+      domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication'], 'clients'),
+      date: str(x.date, 25),
+    })),
+  }
+}
+
 function cleanCrm(data) {
   const d = data && typeof data === 'object' ? data : {}
   const clients = (Array.isArray(d.clients) ? d.clients : []).slice(0, 300).map(cleanClient)
@@ -319,7 +335,7 @@ function cleanCrm(data) {
     importesMaj: str(a.importesMaj, 20),
   }
   return {
-    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds),
+    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese: cleanMailsSynthese(d.mailsSynthese),
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
   }
 }

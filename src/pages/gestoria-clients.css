@@ -257,3 +257,7 @@ button.qga-mini:hover { text-decoration: underline; }
 .fc-reponses dl { display: grid; gap: 14px; margin: 10px 0 0; }
 .fc-reponses dt { font-weight: 700; font-size: .9rem; color: #103c42; }
 .fc-reponses dd { margin: 4px 0 0; line-height: 1.5; font-size: .92rem; }
+
+/* Fiche cliente allégée : le reste est replié sous les cartes d'étapes. */
+.fc-replie { margin: 14px 0; }
+.fc-replie > summary { cursor: pointer; font-weight: 700; padding: 10px 2px; }
