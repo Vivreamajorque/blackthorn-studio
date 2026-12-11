@@ -317,7 +317,7 @@ function cleanMailsActions(list) {
     && (x.action !== 'annoter' || str(x.annotation).trim())).slice(-100).map(x => ({
     id: str(x.id, 120) || newId('mact'),
     action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver', 'annoter'], 'supprimer'),
-    statut: oneOf(x.statut, ['en_attente', 'termine', 'echec'], 'en_attente'),
+    statut: oneOf(x.statut, ['en_attente', 'termine', 'echec', 'annule'], 'en_attente'),
     mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
     messageId: str(x.messageId, 200), de: str(x.de, 120), sujet: str(x.sujet, 200).trim(),
     // Texte libre d'Amely pour le type annoter (« rappeler le 20 »…).

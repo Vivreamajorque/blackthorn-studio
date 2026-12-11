@@ -115,6 +115,19 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
     archiver: '⏳ Archivage demandé à Muse',
   }
   const [brouillons, setBrouillons] = useState({})
+  // Mention « Annulé » briève après un clic sur ↩️ Annuler (par mail).
+  const [annules, setAnnules] = useState({})
+  // Revenir en arrière sur une demande en attente (erreur de clic) : l'action
+  // passe en statut annule, elle sort de la file que Muse exécute
+  // (mails_actions_lire ne renvoie que les en_attente) et les boutons du
+  // mail redeviennent actifs.
+  const annuler = (m, a) => {
+    saveCrm(d => ({ ...d, mailsActions: tableau(d.mailsActions).map(x =>
+      x.id === a.id && x.statut === 'en_attente' ? { ...x, statut: 'annule', resultat: 'Annulé par Amely' } : x) }),
+      'Demande annulée, Muse ne la fera pas.')
+    setAnnules(s => ({ ...s, [m.id]: true }))
+    setTimeout(() => setAnnules(s => ({ ...s, [m.id]: false })), 4000)
+  }
   const nouvelleAction = (m, action, annotation = '') => ({
     id: 'mact_' + Math.random().toString(36).slice(2, 10), action, statut: 'en_attente',
     mailId: m.id, boite: m.boite, messageId: m.messageId || '', de: m.de || '', sujet: m.sujet,
@@ -166,12 +179,20 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
                   </span>}
                   {syntheseMail && <span className="mat-synthese">{syntheseMail}</span>}
                   {m.lien && <a className="mat-mail-lien" href={m.lien} target="_blank" rel="noreferrer">Ouvrir le lien du mail ↗</a>}
-                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}</small>}
+                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}
+                    {' '}<button type="button" className="mat-annuler" disabled={!canSave}
+                      title="Revenir en arrière : Muse n’exécutera pas cette demande"
+                      onClick={() => annuler(m, demande)}>↩️ Annuler</button></small>}
+                  {!demande && annules[m.id] && <small className="mat-annule">↩️ Annulé</small>}
                   {annotationsPour(m).map(a => <small key={a.id} className="mat-annotation">
                     ✏️ Ton annotation : {a.annotation}
-                    {a.statut === 'en_attente' && ' · Muse s’en occupe à son prochain passage'}
+                    {a.statut === 'en_attente' && <> · Muse s’en occupe à son prochain passage
+                      {' '}<button type="button" className="mat-annuler" disabled={!canSave}
+                        title="Revenir en arrière : Muse n’exécutera pas cette annotation"
+                        onClick={() => annuler(m, a)}>↩️ Annuler</button></>}
                     {a.statut === 'termine' && <> · ✅ Fait{a.resultat ? ' : ' + a.resultat : ''}</>}
                     {a.statut === 'echec' && <> · ⚠️ Pas pu{a.resultat ? ' : ' + a.resultat : ''}</>}
+                    {a.statut === 'annule' && ' · ↩️ Annulé'}
                   </small>)}
                   <span className="mat-annoter">
                     <label className="mat-annoter-label">✏️ Ton annotation pour Muse</label>
@@ -285,7 +306,7 @@ function Agenda({ crm, today, onGo }) {
     return <li key={e.id || e.title + e.start} className={passe ? 'passe' : ''}>
       <span className="mat-heure">{e.allDay || !heure ? 'Journée' : heure}</span>
       <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
-      <Chip domaine={e.type === 'client' ? 'clients' : domaineDe({ titre: e.title })} />
+      <Chip domaine={domaineDe({ titre: e.title }) === 'perso' ? 'perso' : e.type === 'client' ? 'clients' : domaineDe({ titre: e.title })} />
     </li>
   }
   const selecteur = <div className="mat-vue" role="group" aria-label="Voir ma journée ou ma semaine">
