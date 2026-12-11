@@ -11,7 +11,7 @@ import { indexEtapeEnCours, statutEtape } from '../lib/gestoria-etapes.mjs'
 const tableau = v => (Array.isArray(v) ? v : [])
 const STATUT = {
   faite: ['Faite ✓', '#2f6b4f', '#dcf0e4'],
-  en_cours: ['En cours', '#103c42', '#cfe8e2'],
+  en_cours: ['En cours', '#103c42', '#9fd3c7'],
   a_venir: ['À venir', '#6b6252', '#f1ead9'],
 }
 
@@ -41,15 +41,15 @@ function CarteEtape({ projet, etape, index, statut, actions, canSave, onToggle, 
   const [label, couleur, fond] = STATUT[statut]
   const enCours = statut === 'en_cours'
   return <article style={{
-    border: enCours ? '2px solid #2e7d72' : '1px solid #e7dcc4', borderRadius: 16,
-    padding: enCours ? 18 : 14, background: enCours ? '#f4faf8' : '#fffdf8',
+    border: enCours ? '2px solid #9fd3c7' : '1px solid #e7dcc4', borderRadius: 16,
+    padding: enCours ? 18 : 14, background: enCours ? '#ddefea' : '#fffdf8', color: '#103c42',
     opacity: statut === 'a_venir' ? 0.85 : 1,
     boxShadow: enCours ? '0 10px 26px rgba(46,125,114,.16)' : 'none',
   }}>
     <header style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <span aria-hidden="true" style={{
         width: 34, height: 34, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center',
-        fontWeight: 800, background: enCours ? '#2e7d72' : fond, color: enCours ? '#fff' : couleur,
+        fontWeight: 800, background: enCours ? '#9fd3c7' : fond, color: enCours ? '#103c42' : couleur,
       }}>{statut === 'faite' ? '✓' : index + 1}</span>
       <div style={{ flex: 1, minWidth: 180 }}>
         <strong style={{ fontSize: enCours ? 18 : 16 }}>{etape.titre || 'Étape ' + (index + 1)}</strong>

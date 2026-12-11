@@ -261,3 +261,7 @@ button.qga-mini:hover { text-decoration: underline; }
 /* Fiche cliente allégée : le reste est replié sous les cartes d'étapes. */
 .fc-replie { margin: 14px 0; }
 .fc-replie > summary { cursor: pointer; font-weight: 700; padding: 10px 2px; }
+
+/* Bloc ouvert en vert d'eau lisible (retour d'Amely, 11 déc. 2026). */
+.fc-replie[open] { background: #ddefea; border: 1px solid #9fd3c7; border-radius: 16px; padding: 4px 14px 10px; color: #103c42; }
+.fc-replie[open] > summary { color: #103c42; }

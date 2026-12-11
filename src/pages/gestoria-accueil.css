@@ -426,11 +426,11 @@
 
 /* ---- Accueil du matin (11 déc. 2026) : beau, fluide, ludique ---- */
 .mat { max-width: 1180px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
-.mat-hero { border-radius: 24px; padding: 26px 28px; color: #fff;
-  background: linear-gradient(120deg, #103c42 0%, #2e7d72 55%, #e9a13b 130%);
+.mat-hero { border-radius: 24px; padding: 26px 28px; color: #103c42;
+  background: linear-gradient(120deg, #9fd3c7 0%, #c4e6dc 55%, #ddefea 100%);
   box-shadow: 0 14px 34px rgba(16,60,66,.25); }
 .mat-date { margin: 0; text-transform: capitalize; opacity: .85; font-weight: 600; }
-.mat-hero h1 { margin: 4px 0 6px; font-size: clamp(28px, 4vw, 40px); color: #fff; }
+.mat-hero h1 { margin: 4px 0 6px; font-size: clamp(28px, 4vw, 40px); color: #103c42; }
 .mat-sous { margin: 0; opacity: .92; font-size: 17px; }
 .mat-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
 .mat-carte { background: #fffdf8; border: 1px solid #efe3cb; border-radius: 20px; padding: 18px;
@@ -466,3 +466,16 @@
 .mat-replie summary { cursor: pointer; font-weight: 700; padding: 12px 0; font-size: 16px; }
 .mat-replie-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; padding-bottom: 16px; }
 .mat-replie-in h3 { margin: 6px 0 10px; }
+
+/* Vert d'eau lisible pour les blocs ouverts (retour d'Amely, 11 déc. 2026) :
+   plus de kaki, texte mer foncé bien contrasté sur fond vert d'eau. */
+.mat-replie[open] { background: #ddefea; border-color: #9fd3c7; color: #103c42; }
+.mat-replie[open] > summary { color: #103c42; }
+/* Tâches du jour compactes : lignes serrées, titres tronqués proprement. */
+.mat-taches { gap: 5px; }
+.mat-taches li { padding: 6px 10px; border-radius: 10px; align-items: center; }
+.mat-taches .mat-texte { gap: 0; }
+.mat-taches strong { font-size: 14px; line-height: 1.25; }
+.mat-taches small { font-size: 12px; line-height: 1.25; }
+.mat-taches input[type="checkbox"] { width: 18px; height: 18px; }
+.mat-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

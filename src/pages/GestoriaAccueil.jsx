@@ -151,6 +151,7 @@ function Agenda({ crm, today, onGo }) {
 }
 
 function Taches({ crm, saveCrm, canSave, today }) {
+  const [toutVoir, setToutVoir] = useState(false)
   const taches = tableau(crm.taches)
     .filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today)
     .sort((a, b) => dateDe(a).localeCompare(dateDe(b)))
@@ -158,12 +159,15 @@ function Taches({ crm, saveCrm, canSave, today }) {
   if (!taches.length) return <Carte icone="🎈" titre="Tes tâches du jour" sousTitre="Ce que tu dois faire aujourd’hui"
     vide="Rien de daté pour aujourd’hui. Tout est à jour, tu peux souffler." />
   return <Carte icone="🎈" titre="Tes tâches du jour" sousTitre={taches.length + ' chose' + (taches.length > 1 ? 's' : '') + ' à faire, une à la fois'}>
-    <ul className="mat-liste mat-taches">{taches.map(t => <li key={t.id}>
+    <ul className="mat-liste mat-taches">{(toutVoir ? taches : taches.slice(0, 5)).map(t => <li key={t.id}>
       <input type="checkbox" aria-label={'Fait : ' + titreDe(t)} disabled={!canSave} onChange={() => cocher(t)} />
-      <span className="mat-texte"><strong>{titreDe(t)}</strong>
-        <small>{[dateDe(t) < today ? 'depuis le ' + dateLisible(dateDe(t)) : '', t.detail].filter(Boolean).join(' · ')}</small></span>
+      <span className="mat-texte"><strong className="mat-titre" title={titreDe(t)}>{titreDe(t)}</strong>
+        <small className="mat-titre">{[dateDe(t) < today ? 'depuis le ' + dateLisible(dateDe(t)) : '', t.detail].filter(Boolean).join(' · ')}</small></span>
       <Chip domaine={domaineDe(t)} />
     </li>)}</ul>
+    {taches.length > 5 && <button type="button" className="mat-lien" aria-expanded={toutVoir}
+      onClick={() => setToutVoir(v => !v)}>
+      {toutVoir ? 'Replier' : 'Voir les ' + (taches.length - 5) + ' autres'}</button>}
   </Carte>
 }
 
