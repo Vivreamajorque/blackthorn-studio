@@ -519,3 +519,43 @@ img, svg, video, canvas, iframe { max-width: 100%; }
   .lm .lm-carte-infos dt { font-size: .78rem; }
   .lm .lm-kpis strong { white-space: nowrap; font-size: 1.15rem; }
 }
+
+/* Audit compta/agenda/modales : points restants (action-list écrasée,
+   modales sous l'en-tête, tableaux fiscaux en nowrap, vue mois). */
+.mgc-overlay { z-index: 70; }
+@media (hover: none) { .mgc-tooltip { display: none; } }
+@media (max-width: 999px) {
+  .mgc-overlay { padding: calc(10px + env(safe-area-inset-top)) 8px calc(14px + env(safe-area-inset-bottom)); overflow: hidden; }
+}
+@media (max-width: 640px) {
+  .mg-action-list li:not(:has(> .mg-step-number)) { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 16px 0; }
+  .mg-action-list li:not(:has(> .mg-step-number)) > button { grid-column: auto; justify-self: start; }
+  .mg-tax-table table { display: table; }
+  .mg-tax-table td { white-space: normal; overflow-wrap: anywhere; }
+  .mg-tax-table table:has(thead th:nth-child(4)) { min-width: 540px; }
+  .mg-tax-table { scrollbar-width: thin; overflow-x: auto; }
+  .mg-panel > .mg-panel { padding: 0; border: 0; }
+  .qg-charts > div { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .qg-charts svg { min-width: 560px !important; width: auto; }
+  .mg-shell button.qga-mini { font-size: 0; white-space: nowrap; line-height: 1; padding: 1px 0; }
+  .mg-shell button.qga-mini i { width: 7px; height: 7px; margin: 1px; }
+  .qga-more { font-size: .65rem; white-space: nowrap; }
+  .qga-day-head { flex-wrap: wrap; }
+  .mg-invoice-composer { padding: 12px; scroll-margin-top: 70px; }
+  .mg-ledger-row .mg-entry-editor { padding: 10px; }
+  .mg-shell fieldset { min-width: 0; padding-inline: 8px; }
+  .mg-invoice-composer .mg-tax-boxes { grid-template-columns: minmax(0, 1fr); }
+  .mgc-table td.mgc-num button { display: block; margin: 0 0 6px auto; min-height: 40px; }
+  .mg-fast-bar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .mg-calendar-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .mg-calendar-summary article { padding: 12px; }
+  .mg-calendar-summary strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+  .mg-filing-form label:not(:has([type=checkbox])), form.mg-work-row label { display: grid; gap: 4px; flex: 1 1 100%; }
+  .mg-filing-form input, form.mg-work-row input, form.mg-work-row select { width: 100%; }
+  .mg-shell a { overflow-wrap: anywhere; }
+  .mg-work-row > select { flex: 1 1 100%; width: 100%; }
+  .ig-meta { overflow-wrap: anywhere; }
+  .ig-seg { grid-auto-columns: minmax(0, 1fr); }
+  .ig-filters select { flex: 1 1 140px; }
+  .mg-chart-details td { overflow-wrap: normal; white-space: nowrap; }
+}
