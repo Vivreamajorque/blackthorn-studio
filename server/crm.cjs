@@ -293,7 +293,7 @@ function cleanMailsSynthese(m) {
       lien: url(x.lien),
       echeance: date(x.echeance),
       categorie: oneOf(x.categorie === 'info' ? 'a_jeter' : x.categorie, ['a_repondre', 'a_trier', 'a_jeter'], 'a_trier'),
-      domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication'], 'clients'),
+      domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication', 'perso'], 'clients'),
       date: str(x.date, 25),
       // Identifiant du message dans Gmail/Proton, déposé par Muse : permet
       // de supprimer le bon mail quand Amely clique « Supprimer » dans le QG.

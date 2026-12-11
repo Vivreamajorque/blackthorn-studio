@@ -13,6 +13,7 @@ export const DOMAINES = {
   developper: { label: 'Développer', couleur: '#315c7a', fond: '#ddebf3' },
   compta: { label: 'Compta', couleur: '#6b3f6e', fond: '#efdff0' },
   communication: { label: 'Communication', couleur: '#2f6b4f', fond: '#dcf0e4' },
+  perso: { label: '🏡 Perso', couleur: '#5a6b35', fond: '#e9efd8' },
 };
 
 export function dateISO(valeur) {
@@ -38,6 +39,7 @@ export function domaineDe(item, defaut = 'clients') {
   if (brut.includes('compta') || brut.includes('factur') || brut.includes('fiscal')) return 'compta';
   if (brut.includes('develop') || brut.includes('dévelop') || brut.includes('produit')) return 'developper';
   if (brut.includes('commun') || brut.includes('mail') || brut.includes('contenu')) return 'communication';
+  if (brut.includes('perso') || brut.includes('personnel') || brut.includes('famille') || brut.includes('maison')) return 'perso';
   if (brut.includes('client')) return 'clients';
   return DOMAINES[defaut] ? defaut : 'clients';
 }

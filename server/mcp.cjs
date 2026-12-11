@@ -296,7 +296,7 @@ const TOOLS = [
       lien: { type: 'string', description: 'URL https directe vers le mail ou l’action (questionnaire, facture…), si elle existe' },
       echeance: { type: 'string', description: 'Échéance portée par le mail, au format AAAA-MM-JJ, si elle existe' },
       categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'a_jeter', 'info'] },
-      domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication'] }, date: text,
+      domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication', 'perso'] }, date: text,
       message_id: { type: 'string', description: 'Identifiant du message dans Gmail ou Proton, pour pouvoir le supprimer, désabonner son expéditeur ou l’archiver à la demande d’Amely' },
     }, ['boite', 'sujet', 'categorie']) },
   }, ['items']), false),
