@@ -110,10 +110,21 @@ function Mails({ crm, saveCrm, canSave }) {
             <h3>{icone} {label} <span className="mat-nb">{liste.length}</span></h3>
             <ul className="mat-liste">{liste.map(m => {
               const demande = demandePour(m)
+              // Synthèse déposée par Muse (2-4 phrases) + verdict : Amely
+              // voit si elle peut traiter ici ou doit ouvrir sa boîte, sans
+              // aller lire le mail. Compatibilité : ancien aperçu d'une ligne.
+              const syntheseMail = m.synthese || m.apercu || ''
               return <li key={m.id} className={demande ? 'mat-mail-attente' : ''}>
                 <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
                 <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
-                  <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small>
+                  {m.de && <small>{m.de}</small>}
+                  {(m.verdict || m.echeance) && <span className="mat-mail-badges">
+                    {m.verdict === 'traiter_ici' && <span className="mat-verdict traiter">✅ Tu peux traiter ici</span>}
+                    {m.verdict === 'a_lire' && <span className="mat-verdict lire">👀 À lire dans ta boîte</span>}
+                    {m.echeance && <span className="mat-echeance">⏰ Avant le {dateLisible(m.echeance)}</span>}
+                  </span>}
+                  {syntheseMail && <span className="mat-synthese">{syntheseMail}</span>}
+                  {m.lien && <a className="mat-mail-lien" href={m.lien} target="_blank" rel="noreferrer">Ouvrir le lien du mail ↗</a>}
                   {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}</small>}</span>
                 <Chip domaine={domaineDe(m)} />
                 <span className="mat-mail-actions">

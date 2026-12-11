@@ -273,7 +273,10 @@ function cleanOrganisation(o) {
 
 // Synthèse mails du matin : Gmail/Proton ne sont pas branchés au QG, Muse les
 // lit de son côté et dépose ici le tri (à répondre / à trier / à jeter), daté.
-// Compatibilité : l'ancienne catégorie « info » est rangée en « à jeter ».
+// Chaque mail porte une synthèse (2-4 phrases) et un verdict pour qu'Amely
+// sache si elle peut traiter depuis le QG ou doit ouvrir sa boîte.
+// Compatibilité : l'ancienne catégorie « info » est rangée en « à jeter »,
+// et l'ancien résumé d'une ligne « apercu » reste accepté et affiché.
 function cleanMailsSynthese(m) {
   m = m && typeof m === 'object' ? m : {}
   return {
@@ -281,6 +284,14 @@ function cleanMailsSynthese(m) {
     items: (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 60).map(x => ({
       id: str(x.id, 120) || newId('mail'), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
       de: str(x.de, 120), sujet: str(x.sujet, 200).trim(), apercu: str(x.apercu, 400),
+      // Synthèse du mail (ce qu'il dit, ce qui est demandé, échéance) et
+      // verdict : traiter_ici = tout est dans la synthèse, décision depuis
+      // le QG ; a_lire = il faut ouvrir le mail (raison dans la synthèse).
+      synthese: str(x.synthese, 1200).trim(),
+      verdict: oneOf(x.verdict, ['traiter_ici', 'a_lire'], ''),
+      // Lien direct vers le mail ou l'action (questionnaire…), https only.
+      lien: url(x.lien),
+      echeance: date(x.echeance),
       categorie: oneOf(x.categorie === 'info' ? 'a_jeter' : x.categorie, ['a_repondre', 'a_trier', 'a_jeter'], 'a_trier'),
       domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication'], 'clients'),
       date: str(x.date, 25),

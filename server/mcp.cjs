@@ -282,9 +282,13 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
-  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé. Donne message_id dès que tu le connais : c’est lui qui permet d’agir sur le bon mail quand Amely clique « Supprimer », « Se désabonner » ou « C’est traité · archiver » dans le QG.', object({
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé. Donne message_id dès que tu le connais : c’est lui qui permet d’agir sur le bon mail quand Amely clique « Supprimer », « Se désabonner » ou « C’est traité · archiver » dans le QG. À chaque passage (matin, midi, soir), dépose systématiquement pour chaque mail une synthese de 2 à 4 phrases (ce que dit le mail, ce qui est demandé à Amely, l’échéance) et un verdict : traiter_ici si tout ce qu’il faut savoir est dans la synthèse et qu’elle peut décider depuis le QG, a_lire s’il faut ouvrir le mail en entier (dis pourquoi dans la synthèse). Ajoute lien quand il y a une URL directe vers le mail ou l’action (questionnaire, facture…), et echeance (AAAA-MM-JJ) quand le mail en porte une. Le but : Amely ne doit pas avoir à ouvrir sa boîte pour comprendre un mail.', object({
     items: { type: 'array', maxItems: 60, items: object({
       boite: { type: 'string', enum: ['gmail', 'proton'] }, de: text, sujet: text, apercu: text,
+      synthese: { type: 'string', description: 'Synthèse du mail en 2 à 4 phrases : ce qu’il dit, ce qui est demandé à Amely, l’échéance ; si verdict a_lire, dire pourquoi il faut l’ouvrir' },
+      verdict: { type: 'string', enum: ['traiter_ici', 'a_lire'], description: 'traiter_ici = tout est dans la synthèse, Amely peut décider depuis le QG ; a_lire = il faut ouvrir le mail en entier' },
+      lien: { type: 'string', description: 'URL https directe vers le mail ou l’action (questionnaire, facture…), si elle existe' },
+      echeance: { type: 'string', description: 'Échéance portée par le mail, au format AAAA-MM-JJ, si elle existe' },
       categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'a_jeter', 'info'] },
       domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication'] }, date: text,
       message_id: { type: 'string', description: 'Identifiant du message dans Gmail ou Proton, pour pouvoir le supprimer, désabonner son expéditeur ou l’archiver à la demande d’Amely' },
@@ -635,6 +639,10 @@ async function callTool(name, args, blob) {
     const items = (args.items || []).filter(x => x && String(x.sujet || '').trim()).slice(0, 60).map(x => ({
       id: 'mail_' + randomBytes(6).toString('hex'), boite: x.boite, de: String(x.de || '').slice(0, 120),
       sujet: String(x.sujet).slice(0, 200), apercu: String(x.apercu || '').slice(0, 400),
+      synthese: String(x.synthese || '').slice(0, 1200).trim(),
+      verdict: ['traiter_ici', 'a_lire'].includes(x.verdict) ? x.verdict : '',
+      lien: /^https:\/\//i.test(String(x.lien || '').trim()) ? String(x.lien).trim().slice(0, 600) : '',
+      echeance: dateOk(x.echeance) ? (x.echeance || '') : '',
       categorie: x.categorie === 'info' ? 'a_jeter' : x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
       messageId: String(x.message_id || '').slice(0, 200),
     }))

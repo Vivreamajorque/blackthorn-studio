@@ -579,6 +579,22 @@
 .mat-mail-actions button:disabled { opacity: .45; cursor: default; }
 .mat-mail-attente { opacity: .75; }
 .mat-attente { color: #2e7d72 !important; font-weight: 700; }
+
+/* Synthèse par mail + verdict (demande d'Amely, 11 déc. 2026) : elle lit
+   l'essentiel dans le QG et voit si elle peut traiter ici ou doit ouvrir
+   sa boîte. Synthèse en entier, retour à la ligne, jamais tronquée. */
+.mat-mail-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0; }
+.mat-verdict, .mat-echeance { border-radius: 999px; padding: 2px 9px;
+  font-size: 12px; font-weight: 800; white-space: nowrap; }
+.mat-verdict.traiter { background: #9fd3c7; color: #103c42; }
+.mat-verdict.lire { background: rgba(255,255,255,.9); color: #103c42;
+  border: 1px solid #2e7d72; }
+.mat-echeance { background: #2e7d72; color: #fff; }
+.mat-synthese { color: #103c42; font-size: 13.5px; line-height: 1.45;
+  white-space: normal; overflow-wrap: anywhere; }
+.mat-mail-lien { color: #2e7d72; font-size: 13px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 2px; }
+.mat-mail-lien:hover { color: #103c42; }
 @media (max-width: 640px) {
   .mat-mail-actions { flex-direction: row; flex-wrap: wrap; }
   .mat-liste li { flex-wrap: wrap; }
