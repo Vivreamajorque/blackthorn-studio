@@ -580,6 +580,23 @@
 .mat-mail-attente { opacity: .75; }
 .mat-attente { color: #2e7d72 !important; font-weight: 700; }
 
+/* Annotation libre d'Amely sur un mail : Muse l'interprète à son prochain
+   passage (rappel, tâche datée, échéance) et le résultat reste affiché. */
+.mat-annotation { color: #103c42 !important; background: rgba(255,255,255,.75);
+  border-left: 3px solid #2e7d72; border-radius: 6px; padding: 3px 8px;
+  font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.mat-annoter { display: flex; gap: 5px; margin-top: 2px; }
+.mat-annoter input { flex: 1; min-width: 0; font: inherit; font-size: 12.5px;
+  color: #103c42; background: rgba(255,255,255,.9); border: 1px solid #9fd3c7;
+  border-radius: 999px; padding: 4px 11px; }
+.mat-annoter input:focus { outline: 2px solid #2e7d72; outline-offset: 1px; }
+.mat-annoter button { flex: none; font: inherit; font-size: 12.5px; font-weight: 700;
+  color: #103c42; background: rgba(255,255,255,.85); border: 1px solid #9fd3c7;
+  border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap;
+  transition: background .15s ease; }
+.mat-annoter button:hover:not(:disabled) { background: #9fd3c7; }
+.mat-annoter button:disabled { opacity: .45; cursor: default; }
+
 /* Synthèse par mail + verdict (demande d'Amely, 11 déc. 2026) : elle lit
    l'essentiel dans le QG et voit si elle peut traiter ici ou doit ouvrir
    sa boîte. Synthèse en entier, retour à la ligne, jamais tronquée. */

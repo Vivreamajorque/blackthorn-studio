@@ -303,20 +303,25 @@ function cleanMailsSynthese(m) {
 }
 
 // Actions mails demandées par Amely dans le QG (boutons « Supprimer »,
-// « Se désabonner », « C'est traité · archiver ») : le QG n'a pas d'accès
-// direct Gmail/Proton, donc la demande attend ici, Muse la lit
-// (mails_actions_lire), l'exécute dans la boîte (corbeille, désabonnement +
-// corbeille, ou archivage), puis marque l'action terminée
-// (mails_actions_terminer). Rien n'est prétendu fait côté QG tant que Muse
-// ne l'a pas fait. Compatibilité : les anciennes actions « supprimer »
-// déjà en file restent valables telles quelles.
+// « Se désabonner », « C'est traité · archiver », et champ « Annoter… ») :
+// le QG n'a pas d'accès direct Gmail/Proton, donc la demande attend ici,
+// Muse la lit (mails_actions_lire), l'exécute à son prochain passage
+// (corbeille, désabonnement + corbeille, archivage, ou interprétation de
+// l'annotation : rappel, tâche datée, échéance…), puis marque l'action
+// terminée (mails_actions_terminer). Rien n'est prétendu fait côté QG tant
+// que Muse ne l'a pas fait. Une annotation terminée reste affichée sous le
+// mail avec son résultat ; elle ne retire pas le mail de la synthèse.
+// Compatibilité : les anciennes actions déjà en file restent valables.
 function cleanMailsActions(list) {
-  return (Array.isArray(list) ? list : []).filter(x => x && str(x.sujet).trim()).slice(-100).map(x => ({
+  return (Array.isArray(list) ? list : []).filter(x => x && str(x.sujet).trim()
+    && (x.action !== 'annoter' || str(x.annotation).trim())).slice(-100).map(x => ({
     id: str(x.id, 120) || newId('mact'),
-    action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver'], 'supprimer'),
+    action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver', 'annoter'], 'supprimer'),
     statut: oneOf(x.statut, ['en_attente', 'termine', 'echec'], 'en_attente'),
     mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
     messageId: str(x.messageId, 200), de: str(x.de, 120), sujet: str(x.sujet, 200).trim(),
+    // Texte libre d'Amely pour le type annoter (« rappeler le 20 »…).
+    annotation: str(x.annotation, 500).trim(),
     demandeLe: str(x.demandeLe, 25), termineLe: str(x.termineLe, 25), resultat: str(x.resultat, 300),
   }))
 }

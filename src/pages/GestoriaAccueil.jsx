@@ -75,21 +75,37 @@ function Mails({ crm, saveCrm, canSave }) {
   // matin/midi/soir, puis marque terminé. Tant que ce n'est pas fait, on
   // affiche honnêtement « en attente », rien n'est prétendu fait.
   // « C'est traité » = archiver : retiré de la boîte de réception, conservé.
-  const enAttente = tableau(crm.mailsActions).filter(a => a.statut === 'en_attente')
-  const demandePour = m => enAttente.find(a => a.mailId === m.id
-    || (a.messageId && a.messageId === m.messageId && a.boite === m.boite))
+  // Annotation libre (« rappeler le 20 », « répondre après la visio »…) :
+  // même file, type annoter ; Muse l'interprète à son prochain passage
+  // (rappel, tâche datée, échéance…) et le résultat reste affiché sous le
+  // mail. Une annotation ne bloque pas les autres boutons, et on peut en
+  // mettre plusieurs sur le même mail.
+  const actions = tableau(crm.mailsActions)
+  const memeMail = (a, m) => a.mailId === m.id
+    || (a.messageId && a.messageId === m.messageId && a.boite === m.boite)
+  const demandePour = m => actions.find(a => a.statut === 'en_attente' && a.action !== 'annoter' && memeMail(a, m))
+  const annotationsPour = m => actions.filter(a => a.action === 'annoter' && memeMail(a, m)).slice(-3)
   const ATTENTE = {
     supprimer: '⏳ En attente de suppression par Muse',
     desabonner: '⏳ Désabonnement + suppression demandés à Muse',
     archiver: '⏳ Archivage demandé à Muse',
   }
-  const demander = (m, action, message) => saveCrm(d => tableau(d.mailsActions).some(a => a.statut === 'en_attente' && a.mailId === m.id)
+  const [brouillons, setBrouillons] = useState({})
+  const nouvelleAction = (m, action, annotation = '') => ({
+    id: 'mact_' + Math.random().toString(36).slice(2, 10), action, statut: 'en_attente',
+    mailId: m.id, boite: m.boite, messageId: m.messageId || '', de: m.de || '', sujet: m.sujet,
+    annotation, demandeLe: new Date().toISOString().slice(0, 16), termineLe: '', resultat: '',
+  })
+  const demander = (m, action, message) => saveCrm(d => tableau(d.mailsActions).some(a => a.statut === 'en_attente' && a.action !== 'annoter' && a.mailId === m.id)
     ? d
-    : { ...d, mailsActions: [...tableau(d.mailsActions), {
-        id: 'mact_' + Math.random().toString(36).slice(2, 10), action, statut: 'en_attente',
-        mailId: m.id, boite: m.boite, messageId: m.messageId || '', de: m.de || '', sujet: m.sujet,
-        demandeLe: new Date().toISOString().slice(0, 16), termineLe: '', resultat: '',
-      }] }, message)
+    : { ...d, mailsActions: [...tableau(d.mailsActions), nouvelleAction(m, action)] }, message)
+  const annoter = m => {
+    const texte = (brouillons[m.id] || '').trim()
+    if (!texte) return
+    saveCrm(d => ({ ...d, mailsActions: [...tableau(d.mailsActions), nouvelleAction(m, 'annoter', texte)] }),
+      'Annotation notée, Muse s’en occupe à son prochain passage.')
+    setBrouillons(b => ({ ...b, [m.id]: '' }))
+  }
   const quand = synthese.majLe
     ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
     : 'Gmail et Proton, triés pour toi'
@@ -125,7 +141,23 @@ function Mails({ crm, saveCrm, canSave }) {
                   </span>}
                   {syntheseMail && <span className="mat-synthese">{syntheseMail}</span>}
                   {m.lien && <a className="mat-mail-lien" href={m.lien} target="_blank" rel="noreferrer">Ouvrir le lien du mail ↗</a>}
-                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}</small>}</span>
+                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}</small>}
+                  {annotationsPour(m).map(a => <small key={a.id} className="mat-annotation">
+                    ✏️ Ton annotation : {a.annotation}
+                    {a.statut === 'en_attente' && ' · Muse s’en occupe à son prochain passage'}
+                    {a.statut === 'termine' && <> · ✅ Fait{a.resultat ? ' : ' + a.resultat : ''}</>}
+                    {a.statut === 'echec' && <> · ⚠️ Pas pu{a.resultat ? ' : ' + a.resultat : ''}</>}
+                  </small>)}
+                  <span className="mat-annoter">
+                    <input type="text" value={brouillons[m.id] || ''} disabled={!canSave}
+                      placeholder="✏️ Annoter… (ex. rappeler le 20, répondre après la visio)"
+                      aria-label={'Annoter le mail ' + (m.sujet || '')}
+                      onChange={e => setBrouillons(b => ({ ...b, [m.id]: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); annoter(m) } }} />
+                    <button type="button" disabled={!canSave || !(brouillons[m.id] || '').trim()}
+                      title="Muse lira ton annotation à son prochain passage sur tes mails et mettra le rappel ou la date demandée"
+                      onClick={() => annoter(m)}>Envoyer</button>
+                  </span></span>
                 <Chip domaine={domaineDe(m)} />
                 <span className="mat-mail-actions">
                   <button type="button" disabled={!canSave || !!demande}

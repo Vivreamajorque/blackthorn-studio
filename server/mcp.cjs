@@ -294,8 +294,8 @@ const TOOLS = [
       message_id: { type: 'string', description: 'Identifiant du message dans Gmail ou Proton, pour pouvoir le supprimer, désabonner son expéditeur ou l’archiver à la demande d’Amely' },
     }, ['boite', 'sujet', 'categorie']) },
   }, ['items']), false),
-  tool('mails_actions_lire', 'Lire les actions mails demandées par Amely dans le QG (boutons de la carte « Tes mails ») et encore en attente. Trois types : supprimer = mettre le mail à la corbeille dans sa boîte ; desabonner = désabonner Amely de la newsletter de l’expéditeur ET mettre ce mail à la corbeille ; archiver (« C’est traité ») = archiver le mail, retiré de la boîte de réception mais conservé, jamais supprimé. Le QG n’a pas d’accès direct Gmail/Proton : c’est à Muse d’exécuter chaque action dans la boîte (par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est le bon mail), puis de la marquer terminée avec mails_actions_terminer. Lecture seule.', object({})),
-  tool('mails_actions_terminer', 'Marquer des actions mails demandées par Amely (supprimer, desabonner, archiver) comme terminées ou en échec, après les avoir réellement faites dans Gmail/Proton (corbeille jamais définitive ; désabonnement + corbeille ; archivage sans suppression). Une action terminée retire aussi le mail de la synthèse affichée dans le QG. Les id viennent de mails_actions_lire.', object({
+  tool('mails_actions_lire', 'Lire les actions mails demandées par Amely dans le QG (boutons et champ d’annotation de la carte « Tes mails ») et encore en attente. Quatre types : supprimer = mettre le mail à la corbeille dans sa boîte ; desabonner = désabonner Amely de la newsletter de l’expéditeur ET mettre ce mail à la corbeille ; archiver (« C’est traité ») = archiver le mail, retiré de la boîte de réception mais conservé, jamais supprimé ; annoter = Amely a écrit une annotation libre sur ce mail (« rappeler le 20 », « répondre après la visio de Vanessa », « mettre une date limite vendredi »…) : interprète-la à ton passage sur ses mails et crée ce qu’elle demande, rappel ou tâche datée dans le QG (alfred_noter avec titre et échéance), événement d’agenda si c’est un rendez-vous, échéance du mail si elle demande une date limite, puis marque l’action terminée avec un résultat qui dit ce qui a été créé et pour quand (ce résultat reste affiché sous le mail). Le QG n’a pas d’accès direct Gmail/Proton : c’est à Muse d’exécuter chaque action (par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est le bon mail), puis de la marquer terminée avec mails_actions_terminer. Lecture seule.', object({})),
+  tool('mails_actions_terminer', 'Marquer des actions mails demandées par Amely (supprimer, desabonner, archiver, annoter) comme terminées ou en échec, après les avoir réellement faites (corbeille jamais définitive ; désabonnement + corbeille ; archivage sans suppression ; annotation interprétée et rappel/tâche/échéance créé). Une action supprimer, desabonner ou archiver terminée retire aussi le mail de la synthèse affichée dans le QG ; une annotation terminée laisse le mail en place et affiche ton resultat sous l’annotation, donc écris-le pour Amely (« Rappel créé pour le 20 décembre », « Échéance mise au vendredi 19 »…). Les id viennent de mails_actions_lire.', object({
     actions: { type: 'array', minItems: 1, maxItems: 60, items: object({
       id: text, statut: { type: 'string', enum: ['termine', 'echec'] }, resultat: text,
     }, ['id', 'statut']) },
@@ -435,7 +435,7 @@ async function callTool(name, args, blob) {
       ce_que_tu_sais_d_amely: (crm.alfred?.profil || []).map(x => x.texte),
       a_valider: (crm.propositions || []).filter(x => x.statut === 'a_valider').map(x => ({ agent: x.agent, titre: x.titre, depuis: x.creeLe })),
       mails_actions_en_attente: (crm.mailsActions || []).filter(x => x.statut === 'en_attente')
-        .map(x => ({ id: x.id, action: x.action, boite: x.boite, message_id: x.messageId || null, de: x.de, sujet: x.sujet, demande_le: x.demandeLe })),
+        .map(x => ({ id: x.id, action: x.action, boite: x.boite, message_id: x.messageId || null, de: x.de, sujet: x.sujet, demande_le: x.demandeLe, ...(x.annotation && { annotation_d_amely: x.annotation }) })),
       messages_non_lus: (crm.messages?.items || []).filter(x => !x.vu).map(x => ({ source: x.source, de: x.de, sujet: x.sujet, apercu: x.apercu || '', date: x.date })),
       equipe: Object.fromEntries(Object.entries(crm.agents || {}).map(([k, v]) => [k, { dernier_passage: v.majLe, resume: v.resume, attente: v.attente }])),
       canaux: Object.fromEntries(Object.entries(crm.canaux || {}).map(([k, v]) => [k, { statut: v.statut, lien: v.lien || '', action: v.action || '' }])),
@@ -656,15 +656,18 @@ async function callTool(name, args, blob) {
       supprimer: 'Mettre ce mail à la corbeille dans sa boîte (jamais de suppression définitive).',
       desabonner: 'Désabonner Amely de la newsletter de cet expéditeur (lien ou mécanisme de désabonnement du mail), puis mettre ce mail à la corbeille (jamais de suppression définitive). Si le désabonnement est impossible, le dire dans le résultat.',
       archiver: 'Archiver ce mail dans sa boîte : retiré de la boîte de réception, conservé, pas supprimé.',
+      annoter: 'Amely a annoté ce mail : lis son annotation et fais ce qu’elle demande. Rappel ou date (« rappeler le 20 », « répondre après la visio ») : crée une tâche datée dans le QG avec alfred_noter (titre clair reprenant le mail, échéance AAAA-MM-JJ, domaine adapté), ou un événement d’agenda si c’est un rendez-vous. Date limite demandée : mets l’échéance sur la tâche créée et, si tu redéposes la synthèse mails, sur ce mail (echeance). Si l’annotation est ambiguë, crée le rappel le plus fidèle possible et dis ton interprétation dans le résultat. Marque ensuite l’action terminée avec un resultat écrit pour Amely : ce qui a été créé et pour quand.',
     }
     return { actions_en_attente: enAttente.length,
       suppressions_en_attente: enAttente.filter(x => x.action === 'supprimer').length,
       desabonnements_en_attente: enAttente.filter(x => x.action === 'desabonner').length,
       archivages_en_attente: enAttente.filter(x => x.action === 'archiver').length,
+      annotations_en_attente: enAttente.filter(x => x.action === 'annoter').length,
       actions: enAttente.map(x => ({ id: x.id, action: x.action, boite: x.boite, message_id: x.messageId || null,
         de: x.de, sujet: x.sujet, demande_le: x.demandeLe,
+        ...(x.annotation && { annotation_d_amely: x.annotation }),
         sans_message_id: !x.messageId, consigne: CONSIGNE[x.action] || CONSIGNE.supprimer })),
-      note: 'Exécute chaque action selon son type et sa consigne, par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est bien le bon mail. Puis marque chaque action avec mails_actions_terminer (termine seulement si réellement fait dans la boîte).' }
+      note: 'Exécute chaque action selon son type et sa consigne, par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est bien le bon mail. Pour une annotation, crée le rappel, la tâche datée ou l’échéance demandée avant de marquer terminé. Puis marque chaque action avec mails_actions_terminer (termine seulement si réellement fait).' }
   }
   if (name === 'mails_actions_terminer') {
     const demandes = new Map((args.actions || []).map(a => [String(a.id), a]))
@@ -677,8 +680,9 @@ async function callTool(name, args, blob) {
         return { ...x, statut: a.statut, termineLe: nowParis(), resultat: String(a.resultat || '').slice(0, 300) }
       })
       // Une action terminée (supprimer, desabonner ou archiver) retire le
-      // mail de la synthèse affichée.
-      const traitees = actions.filter(x => x.statut === 'termine' && demandes.has(x.id))
+      // mail de la synthèse affichée. Une annotation terminée le laisse en
+      // place : elle reste affichée sous le mail avec son résultat.
+      const traitees = actions.filter(x => x.statut === 'termine' && x.action !== 'annoter' && demandes.has(x.id))
       const items = (c.mailsSynthese?.items || []).filter(m => !traitees.some(x =>
         x.mailId === m.id || (x.messageId && x.messageId === m.messageId && x.boite === m.boite)))
       return { ...c, mailsActions: actions, mailsSynthese: { ...(c.mailsSynthese || {}), items } }
