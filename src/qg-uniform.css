@@ -116,3 +116,120 @@ html, body { overflow-x: clip; max-width: 100%; }
   .mg-shell button { max-width: 100%; }
   .mg-toolbar-filters select { max-width: 100%; }
 }
+
+/* ===== Mobile, passe complète (11 déc. 2026, retour d'Amely 17 h 35 :
+   « le QG sur mobile est très mal mis en page, vérifie tout »).
+   Audit de toutes les pages à 360 / 390 / 430 px. Causes trouvées :
+   1. pas de box-sizing global : modales et cartes en width:100% +
+      padding dépassaient de l'écran (content-box par défaut) ;
+   2. champs sous 16 px : iOS zoome tout seul au toucher, la page
+      se décale et ne revient pas ;
+   3. dashboard : totaux CA en 1 colonne sous 400 px (3 gros blocs
+      empilés), agenda empilé heure/titre/pastille, semaine en
+      1 colonne = page interminable ;
+   4. barre du bas : libellés longs écrasés (« Ma journée »,
+      « Communication ») ;
+   5. kanban prospection écrasé en 2 colonnes illisibles ;
+   6. double marge basse (body + coquille) sous la barre d'onglets.
+   Ce bloc est chargé en dernier, il consolide sans toucher au
+   desktop ni aux données. ===== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, video, canvas, iframe { max-width: 100%; }
+.mg-shell, .mat, .lm, .qg-board, .acc { min-width: 0; max-width: 100%; }
+@media (max-width: 999px) {
+  /* Coquille : une seule marge basse, la barre d'onglets est fixe. */
+  .mg-shell { width: calc(100% - 20px); padding: 10px 0 18px; }
+  .app-header { position: sticky; top: 0; z-index: 45; }
+  /* Barre du bas : 7 onglets bornés, libellés courts et lisibles. */
+  .mg-main-nav { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+  .mg-main-nav > button { min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    font-size: .64rem !important; letter-spacing: -.01em; padding-inline: 1px !important; }
+  .mg-main-nav > .mg-nav-accueil { font-size: 0 !important; }
+  .mg-main-nav > .mg-nav-accueil::after { content: 'Journée'; font-size: .64rem; }
+  .mg-main-nav > .mg-nav-instagram::after { font-size: .64rem; }
+  /* Sous-onglets : défilement horizontal propre, sans dépasser. */
+  .mg-subtabs { margin-inline: 0; padding-inline: 2px; }
+  /* Tableaux : défilement dans leur cadre, jamais la page. */
+  .mg-shell table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  /* Modales et panneaux latéraux : bornés à l'écran. */
+  .mgc-overlay { padding: 14px 10px calc(84px + env(safe-area-inset-bottom)); }
+  .mgc-dialog { width: 100%; max-width: 100%; padding: 18px 16px; }
+  .cx-panel { width: 100%; padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
+  .mg-sheet-in { max-height: calc(100dvh - 110px); overflow-y: auto; }
+}
+@media (max-width: 640px) {
+  /* Champs à 16 px minimum : plus de zoom auto iOS. */
+  .mg-shell input, .mg-shell select, .mg-shell textarea,
+  .mat input, .mat select, .mat textarea,
+  .login input { font-size: 16px !important; }
+  .mg-shell input[type="checkbox"], .mg-shell input[type="radio"] { font-size: inherit !important; }
+  /* Dashboard : cartes-chiffres égales, 2 par ligne, compactes. */
+  .mat { padding: 8px 2px 24px; gap: 12px; }
+  .mat-hero { padding: 16px; border-radius: 20px; }
+  .mat-hero h1 { font-size: 23px; }
+  .mat-sous { font-size: 14px; }
+  .mat-version { font-size: 10.5px; margin-top: 8px; }
+  .mat-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  .mat-chiffre { height: 100%; padding: 12px; }
+  .mat-chiffre-titres strong { font-size: 14.5px; }
+  .mat-chiffre-nb { font-size: 32px; }
+  .mat-repartition { font-size: 12px; }
+  .mat-ouvrir { font-size: 12px; padding: 6px 10px; }
+  /* Agenda du jour : heure à gauche, titre + pastille à droite. */
+  .mat-agenda li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 3px 10px; padding: 10px 12px; }
+  .mat-agenda .mat-heure { grid-row: 1 / span 2; font-size: 13.5px; padding-top: 2px; }
+  .mat-agenda .mat-chip { grid-column: 2; justify-self: start; }
+  .mat-agenda .mat-texte strong { font-size: 15px; line-height: 1.3; }
+  /* Semaine : 2 jours par ligne, pas 7 blocs empilés. */
+  .mat-semaine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mat-jour { padding: 9px 10px; }
+  .mat-jour-liste li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 8px; }
+  .mat-jour-liste .mat-chip { justify-self: start; }
+  /* CA : 2 totaux par ligne même à 360-400 px, 3e en pleine largeur. */
+  .mat-ca-totaux { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .mat-ca-total { padding: 11px 12px; }
+  .mat-ca-total:last-child { grid-column: 1 / -1; }
+  .mat-ca-total strong { font-size: 20px; }
+  .mat-ca-total span { font-size: 12px; }
+  .mat-ca-total small { font-size: 12px; line-height: 1.35; }
+  .mat-ca-graph { height: 118px; }
+  .mat-ca-mois { font-size: 10px; }
+  /* Fiches mails / tâches pleine largeur, tactiles. */
+  .mat-fiche { padding: 14px 12px; }
+  .mat-fiche > header { gap: 8px; }
+  .mat-fiche .mat-icone { width: 40px; height: 40px; font-size: 20px; }
+  .mat-fiche h2 { font-size: 20px; }
+  .mat-fiche .mat-liste li { padding: 13px 12px; }
+  .mat-filtres button { min-height: 42px; }
+  /* Pages clientes / compta / pilotage : grilles bornées. */
+  .mgc-grid, .fc-grid, .fc-cols, .mgc-canaux, .ca-row, .qg-lanes,
+  .lm-prepa-grid, .mg-calendar-summary { grid-template-columns: minmax(0, 1fr) !important; }
+  .mgc-tiles, .ca-kpis, .mgc-money-grid, .lm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .mgc-cols, .lm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fc-head { padding: 14px; }
+  .fc-head h1 { font-size: 1.45rem; }
+  .fc-proj { padding: 14px 12px; }
+  /* Kanban prospection : colonnes qui défilent au doigt, lisibles. */
+  main.mg-shell .mgc-kanban { display: grid; grid-auto-flow: column;
+    grid-auto-columns: 78vw; grid-template-columns: none !important;
+    overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px;
+    -webkit-overflow-scrolling: touch; }
+  main.mg-shell .mgc-kanban > * { scroll-snap-align: start; min-width: 0; }
+  /* Agenda complet : mois borné, événements empilés proprement. */
+  .qga-month { gap: 3px; }
+  .qga-cell { min-height: 56px; padding: 3px; border-radius: 8px; }
+  .qga-event { grid-template-columns: minmax(0, 1fr); }
+  /* Titres de page et panneaux : marges adaptées au téléphone. */
+  .mg-panel, .mgc-panel, .acc-card, .qg-trend, .ca-goal, .ca-src { padding: 16px 14px; }
+  .mg-page-heading { padding: 16px; }
+  .mg-clean-heading h1, .lm-head h1, .ca-head h1 { font-size: 1.7rem; }
+  .mg-toolbar-filters { width: 100%; }
+  .mg-toolbar-filters label { display: flex; align-items: center; gap: 8px; }
+}
+@media (max-width: 380px) {
+  .mat-chiffre .mat-icone { display: none; }
+  .mat-chiffre-tete { grid-template-columns: minmax(0, 1fr); }
+  .mat-semaine { grid-template-columns: minmax(0, 1fr); }
+  .mgc-cols, .lm-fields { grid-template-columns: minmax(0, 1fr); }
+}
