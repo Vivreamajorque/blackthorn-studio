@@ -67,3 +67,52 @@ main.mg-shell .mgc-kanban { grid-template-columns: repeat(auto-fit, minmax(150px
 button.app-brand, button.app-brand:hover:not(:disabled) { border: 0; background: transparent; padding: 0; color: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
 button.app-brand:active img { transform: rotate(-8deg) scale(.94); }
 button.app-brand img { transition: transform .15s ease; }
+
+/* ===== Mobile 360-390px, troisième passe (11 déc. 2026) : Amely voit
+   encore du contenu qui dépasse de l'écran. Causes trouvées à l'audit :
+   1. barre d'onglets du bas en repeat(7, 1fr) = minmax(auto, 1fr) :
+      les libellés en nowrap (« Communication ») élargissaient les
+      colonnes au-delà de l'écran ;
+   2. grilles auto-fit en minmax(300-340px, 1fr) plus larges que le
+      contenu utile (~320px à 360px d'écran, coquille + paddings) ;
+   3. graphique Pilotage forcé à 560px de large minimum ;
+   4. lignes de devis/plan avec colonnes fixes 140px. ===== */
+html, body { overflow-x: clip; max-width: 100%; }
+.mg-shell, .mg-shell > *, .mat, .lm { min-width: 0; max-width: 100%; }
+.mg-shell img, .mg-shell svg, .mg-shell video, .mg-shell canvas { max-width: 100%; }
+@media (max-width: 999px) {
+  .mg-main-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .mg-main-nav > button { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 400px) {
+  .mg-main-nav > button { font-size: .6rem !important; padding-inline: 0 !important; }
+  .mg-main-nav > button svg { width: 20px; height: 20px; }
+}
+@media (max-width: 640px) {
+  /* Toute grille à colonnes larges passe en une colonne bornée. */
+  .mat-grille, .mat-replie-in, .qg-charts, .ca-row, .qg-lanes,
+  .mgc-grid, .fc-grid, .fc-cols, .op-grid, .ig-da, .eq-grid, .cx-grid,
+  .lm-prepa-grid, .mg-calendar-summary, .mgc-canaux, .mj-days,
+  .acc-nav, .mgc-tiles, .mgc-cols, .ca-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ca-kpis, .mgc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Graphique : il rétrécit au lieu de défiler sur 560px. */
+  .qg-charts > div { overflow-x: visible; min-width: 0; }
+  .qg-charts svg { min-width: 0; width: 100%; height: auto; }
+  /* Lignes de devis et de plan : le montant passe sous le libellé. */
+  .mgc-lines { grid-template-columns: 22px minmax(0, 1fr) 30px; }
+  .mgc-lines > :nth-child(3) { grid-column: 2; }
+  .mgc-plan-row { grid-template-columns: minmax(0, 1fr) 30px; }
+  .mgc-plan-row > :first-child { grid-column: 1 / -1; }
+  .fc-facturer li span { min-width: 0; }
+  .fc-facturer li { flex-wrap: wrap; }
+  /* En-tête : marque + déconnexion tiennent toujours. */
+  .app-header { gap: 8px; }
+  .app-header button { white-space: nowrap; }
+  /* Textes longs (e-mails, liens, montants) : retour à la ligne. */
+  .mg-shell p, .mg-shell li, .mg-shell td, .mg-shell strong,
+  .mg-shell h1, .mg-shell h2, .mg-shell h3 { overflow-wrap: anywhere; }
+  .mg-shell button { max-width: 100%; }
+  .mg-toolbar-filters select { max-width: 100%; }
+}

@@ -24,6 +24,13 @@ const dateLisible = iso => iso ? new Date(iso.slice(0, 10) + 'T12:00:00').toLoca
 const jourPlus = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 const jourCourt = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
 const heureLisible = iso => iso && iso.length > 10 ? iso.slice(11, 16).replace(':', ' h ') : ''
+// Repère de version discret : l'empreinte du fichier chargé change à chaque
+// déploiement, Amely voit d'un coup d'œil si elle a la dernière version.
+const versionQG = () => {
+  const src = document.querySelector('script[type="module"][src*="/assets/"]')?.getAttribute('src') || ''
+  const m = src.match(/-([A-Za-z0-9_-]{6,})\.js/)
+  return m ? m[1].slice(0, 8) : 'dev'
+}
 const salut = () => { const h = new Date().getHours(); return h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir' }
 
 function Chip({ domaine }) {
@@ -608,6 +615,7 @@ export default function GestoriaAccueil({ entries = [], crm = {}, saveCrm, canSa
         ? nbTaches + ' tâche' + (nbTaches > 1 ? 's' : '') + ' aujourd’hui'
           + (nbValider ? ', dont ' + nbValider + ' à valider' : '') + '. On y va en douceur.'
         : 'Tout est à jour. Belle journée à toi.'}</p>
+      <p className="mat-version">Version {versionQG()} · touche le logo « Le QG » en haut pour forcer la mise à jour</p>
     </header>
     {vue === 'mails'
       ? <Mails crm={crm} saveCrm={saveCrm} canSave={canSave} fiche
