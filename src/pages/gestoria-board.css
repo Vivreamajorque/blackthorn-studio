@@ -121,6 +121,7 @@
 .ca-kpis .key { background: #103c42; border-color: #103c42; } .ca-kpis .key span { color: #b9d6cf; } .ca-kpis .key strong { color: #fff; }
 .ca-kpis .warn strong { color: #9a3d1f; }
 .ca-kpis .pot { background: #ddefea; border-color: transparent; }
+.ca-kpi-detail { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; color: #44646a; font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ca-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .ca-goal, .ca-src { background: #fff; border: 1px solid #e3ecea; border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .ca-goal h2, .ca-src h2 { margin: 0; font-size: 1.15rem; }

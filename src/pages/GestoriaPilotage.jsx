@@ -144,9 +144,29 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
   const list = todayList({ entries: independent, crm, today })
   const shown = showAll ? list : list.slice(0, 3)
   // Ce qui reste à rentrer : devis signés pas encore facturés + missions en cours pas encore facturées.
-  const potentials = (crm.clients || []).map(c => clientPotential(entries, crm, c))
+  const potentials = (crm.clients || []).map(c => ({ client: c, ...clientPotential(entries, crm, c) }))
   const resteAFacturer = potentials.reduce((s, p) => s + p.rest, 0)
   const enCours = potentials.reduce((s, p) => s + p.enCours, 0)
+  // Détail lisible des deux totaux, depuis les mêmes données que clientPotential :
+  // qui, quel devis/projet, signé combien, déjà facturé combien. Aucun montant inventé.
+  const euros0 = cents => Math.round((cents || 0) / 100).toLocaleString('fr-FR') + ' €'
+  const detailReste = potentials.filter(p => p.rest > 0).map(p => {
+    const devis = (crm.devis || []).filter(d => d.clientId === p.client.id && d.statut === 'signe')
+    const ref = devis.map(d => d.numero).filter(Boolean).join(' + ')
+    return p.client.nom + ' · devis ' + (ref ? ref + ' ' : '') + 'signé ' + euros0(p.signed) + ', facturé ' + euros0(p.billed)
+  })
+  const detailEnCours = potentials.filter(p => p.enCours > 0).flatMap(p => {
+    if (p.client.source === 'livementor') {
+      const releve = crm.livementor?.releve
+      const moisGagne = releve ? new Date(releve.date + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) : 'ce mois-ci'
+      return [p.client.nom + ' · gagné en ' + moisGagne + (releve ? ' au relevé du ' + formatDate(releve.date) : '') + ', facturable début du mois prochain']
+    }
+    return crm.projets.filter(pr => pr.clientId === p.client.id && pr.statut !== 'livre').flatMap(pr => {
+      const done = p.invoices.filter(e => crm.liens[e.id]?.projetId === pr.id).reduce((t, e) => t + baseCents(e), 0)
+      const reste = Math.max(0, (pr.montantCents || 0) - done)
+      return reste > 0 ? [p.client.nom + ' · ' + pr.nom + ' ' + euros0(pr.montantCents) + ', facturé ' + euros0(done)] : []
+    })
+  })
   const msgUnread = (crm.messages?.items || []).filter(m => !m.vu)
   const receipts = studio?.data?.receipts || []
   const byMethod = { carte: 0, cash: 0, other: 0 }
@@ -177,8 +197,10 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
     <nav className="ca-kpis" aria-label="Chiffres de l’année">
       <div className="key"><span>Facturé en {year} (HT)</span><strong>{euros(total)}</strong></div>
       <div className={pending ? 'warn' : ''}><span>Facturé, pas encore encaissé</span><strong>{euros(pending)}</strong></div>
-      <div><span>Devis signés, reste à facturer</span><strong>{euros(resteAFacturer)}</strong></div>
-      <div><span>Missions en cours, pas facturées</span><strong>{euros(enCours)}</strong></div>
+      <div><span>Devis signés, reste à facturer</span><strong>{euros(resteAFacturer)}</strong>
+        {detailReste.length > 0 && <ul className="ca-kpi-detail">{detailReste.map(l => <li key={l}>{l}</li>)}</ul>}</div>
+      <div><span>En cours, pas encore facturable</span><strong>{euros(enCours)}</strong>
+        {detailEnCours.length > 0 && <ul className="ca-kpi-detail">{detailEnCours.map(l => <li key={l}>{l}</li>)}</ul>}</div>
       <div className="pot"><span>Potentiel {year}</span><strong>{euros(total + resteAFacturer + enCours)}</strong></div>
     </nav>
 
