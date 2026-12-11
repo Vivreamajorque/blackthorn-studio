@@ -44,18 +44,28 @@ function Carte({ icone, titre, sousTitre, children, vide, className = '', action
 // Au clic, on ouvre une vraie fiche pleine largeur (demande d'Amely,
 // 11 déc. 2026 : le détail déplié dans la demi-carte débordait du tableau
 // et écrasait le champ d'annotation).
+// Toute la carte est cliquable (retour d'Amely, 11 déc. 2026 : « j'ai le
+// bouton ouvrir la fiche, alors qu'il faudrait que je clique sur la
+// carte ») ; « Ouvrir la fiche → » reste une indication visuelle.
 function CarteChiffre({ icone, titre, nombre, detail, sousTitre, onOuvrir }) {
-  return <section className="mat-carte mat-chiffre">
-    <button type="button" className="mat-chiffre-tete" onClick={onOuvrir}
-      aria-label={'Ouvrir la fiche ' + titre}>
+  // Ne pas ouvrir si le clic vise un élément interactif interne éventuel.
+  const interactif = e => e.target.closest('a, button, input, textarea, select, label, [data-sans-ouvrir]')
+  const cliquer = e => { if (!interactif(e)) onOuvrir() }
+  const clavier = e => {
+    if (interactif(e)) return
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOuvrir() }
+  }
+  return <section className="mat-carte mat-chiffre mat-cliquable" role="button" tabIndex={0}
+    aria-label={'Ouvrir la fiche ' + titre} onClick={cliquer} onKeyDown={clavier}>
+    <div className="mat-chiffre-tete">
       <span className="mat-icone" aria-hidden="true">{icone}</span>
       <span className="mat-chiffre-titres"><strong>{titre}</strong>
         {sousTitre && <small>{sousTitre}</small>}</span>
       <span className="mat-chiffre-nb">{nombre}</span>
       <span className="mat-chevron" aria-hidden="true">›</span>
-    </button>
+    </div>
     {detail}
-    <button type="button" className="mat-ouvrir" onClick={onOuvrir}>Ouvrir la fiche →</button>
+    <span className="mat-ouvrir" aria-hidden="true">Ouvrir la fiche →</span>
   </section>
 }
 

@@ -627,10 +627,13 @@
 .mat { overflow-x: clip; }
 .mat-carte, .mat-cartes > *, .mat-fiche, .mat-groupe, .mat-liste, .mat-liste li { min-width: 0; max-width: 100%; }
 .mat-texte, .mat-texte strong, .mat-texte small, .mat-synthese { overflow-wrap: anywhere; }
-.mat-ouvrir { margin-top: 10px; font: inherit; font-weight: 700; font-size: 14px;
+.mat-ouvrir { display: inline-block; margin-top: 10px; font: inherit; font-weight: 700; font-size: 14px;
   color: #103c42; background: #9fd3c7; border: 1px solid #2e7d72; border-radius: 999px;
-  padding: 7px 16px; cursor: pointer; }
-.mat-ouvrir:hover { background: #c4e6dc; }
+  padding: 7px 16px; }
+/* Toute la carte-chiffre ouvre la fiche au clic (demande d'Amely). */
+.mat-cliquable { cursor: pointer; }
+.mat-cliquable:hover .mat-ouvrir { background: #c4e6dc; }
+.mat-cliquable:focus-visible { outline: 3px solid #2e7d72; outline-offset: 2px; }
 .mat-fiche { width: 100%; }
 .mat-fiche > header { flex-wrap: wrap; }
 .mat-retour { flex: none; margin-left: auto; font: inherit; font-weight: 700; font-size: 14px;
@@ -662,4 +665,51 @@
   .mat-retour { margin-left: 0; }
   .mat-annoter input { flex-basis: 100%; }
   .mat-annoter button { flex: 1; }
+}
+
+/* Fiches mails/tâches : texte nettement plus grand sur ordinateur
+   (retour d'Amely, 11 déc. 2026 : « le texte est écrit trop petit »).
+   Portée limitée aux fiches pleine largeur ; mobile un cran en dessous,
+   sans débordement (les règles anti-overflow ci-dessus restent actives). */
+.mat-fiche { font-size: 17px; line-height: 1.5; }
+.mat-fiche h2 { font-size: 26px; }
+.mat-fiche > header p { font-size: 16px; }
+.mat-fiche .mat-groupe h3 { font-size: 19px; margin: 20px 0 10px; }
+.mat-fiche .mat-nb { font-size: 15px; padding: 2px 11px; }
+.mat-fiche .mat-liste { gap: 12px; }
+.mat-fiche .mat-liste li { padding: 16px 18px; }
+.mat-fiche .mat-texte { gap: 5px; }
+.mat-fiche .mat-texte > strong { font-size: 19px; line-height: 1.35; }
+.mat-fiche .mat-texte small { font-size: 15px; line-height: 1.4; }
+.mat-fiche .mat-synthese { font-size: 17px; line-height: 1.55; }
+.mat-fiche .mat-mail-lien { font-size: 16px; }
+.mat-fiche .mat-chip, .mat-fiche .mat-boite { font-size: 13.5px; padding: 4px 11px; }
+.mat-fiche .mat-verdict, .mat-fiche .mat-echeance { font-size: 14px; padding: 4px 12px; }
+.mat-fiche .mat-mail-actions { gap: 8px; margin-top: 4px; }
+.mat-fiche .mat-mail-actions button { font-size: 15.5px; padding: 9px 18px; }
+.mat-fiche .mat-annotation { font-size: 15px; line-height: 1.5; padding: 6px 10px; }
+.mat-fiche .mat-annoter { padding: 12px; gap: 8px; }
+.mat-fiche .mat-annoter-label { font-size: 15px; }
+.mat-fiche .mat-annoter input { font-size: 16.5px; min-height: 46px; padding: 8px 16px; }
+.mat-fiche .mat-annoter button { font-size: 15.5px; min-height: 46px; padding: 8px 20px; }
+.mat-fiche .mat-taches li { padding: 12px 14px; }
+.mat-fiche .mat-taches strong { font-size: 18px; line-height: 1.35; }
+.mat-fiche .mat-taches small { font-size: 15px; line-height: 1.4; }
+.mat-fiche .mat-taches input[type="checkbox"] { width: 24px; height: 24px; }
+.mat-fiche .mat-vide { font-size: 17px; }
+.mat-fiche .mat-retour { font-size: 15.5px; padding: 9px 18px; }
+/* Propositions « À valider » dans la fiche tâches (styles en ligne hérités). */
+.mat-fiche .mat-groupe li button { font-size: 15.5px; }
+.mat-fiche .mat-groupe li textarea { font-size: 16.5px; line-height: 1.5; }
+@media (max-width: 640px) {
+  .mat-fiche { font-size: 16px; }
+  .mat-fiche h2 { font-size: 22px; }
+  .mat-fiche .mat-groupe h3 { font-size: 17px; }
+  .mat-fiche .mat-liste li { padding: 14px; }
+  .mat-fiche .mat-texte > strong { font-size: 17.5px; }
+  .mat-fiche .mat-synthese { font-size: 16px; }
+  .mat-fiche .mat-taches strong { font-size: 17px; }
+  .mat-fiche .mat-mail-actions button { font-size: 15px; padding: 9px 14px; }
+  /* 16px minimum sur les champs : évite le zoom auto iOS. */
+  .mat-fiche .mat-annoter input { font-size: 16px; }
 }
