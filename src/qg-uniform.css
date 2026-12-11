@@ -233,3 +233,59 @@ img, svg, video, canvas, iframe { max-width: 100%; }
   .mat-semaine { grid-template-columns: minmax(0, 1fr); }
   .mgc-cols, .lm-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ===== Mobile, capture d'Amely 11 déc. 2026 18 h 33 : en-tête
+   « Ton agenda du jour » écrasé en colonne étroite, mots coupés
+   (« agen/da », « vendr/edi »). Cause : flex icône + titre +
+   bascule journée/semaine sur une ligne, titre en flex:1 min-width:0
+   + overflow-wrap:anywhere posé plus haut sur h2/p.
+   Correctif : en-têtes de cartes empilés sur mobile, bascule
+   pleine largeur boutons égaux, aucun mot coupé. ===== */
+@media (max-width: 640px) {
+  /* Les titres ne se coupent plus au milieu des mots. */
+  .mg-shell h1, .mg-shell h2, .mg-shell h3,
+  .mat-carte-titres h2, .mat-carte-titres p,
+  .mat-chiffre-titres strong, .mat-hero h1 {
+    overflow-wrap: normal !important; word-break: normal !important; hyphens: none;
+  }
+  /* Agenda : icône + titre/date pleine largeur, bascule en dessous. */
+  .mat .mat-agenda-carte > header {
+    display: grid !important; grid-template-columns: auto minmax(0, 1fr);
+    align-items: center; gap: 10px 12px; margin-bottom: 12px;
+  }
+  .mat .mat-agenda-carte .mat-carte-titres { min-width: 0; }
+  .mat .mat-agenda-carte .mat-vue {
+    grid-column: 1 / -1; display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%; margin: 2px 0 0; padding: 4px;
+  }
+  .mat .mat-agenda-carte .mat-vue button {
+    min-width: 0; min-height: 44px; padding: 8px 6px;
+    font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* Même pattern ailleurs : tout en-tête de carte/section/fiche
+     titre + action/boutons s'empile, l'action passe en dessous. */
+  .mat .mat-carte > header, .mat .mat-fiche > header {
+    flex-wrap: wrap; row-gap: 10px;
+  }
+  .mat .mat-fiche .mat-retour { flex: 1 1 100%; min-height: 44px; }
+  .acc-card > header, .acc-agents > header, .acc-q header,
+  .qg-lane > header, .op-card header, .j-panel > header,
+  .j-section-head, .eq-box header, .lm-head, .mg-clean-heading,
+  .mg-clean-next, .cx-panel > header {
+    flex-wrap: wrap !important; row-gap: 8px;
+  }
+  .acc-card > header > *, .acc-agents > header > *,
+  .qg-lane > header > *, .op-card header > *,
+  .j-panel > header > *, .lm-head > *,
+  .mg-clean-heading > *, .mg-clean-next > * { min-width: 0; max-width: 100%; }
+  .lm-head, .mg-clean-heading, .mg-clean-next { align-items: flex-start !important; }
+  /* Cartes mails/tâches : resserrées sans perdre l'info. */
+  .mat .mat-chiffre { padding: 11px; }
+  .mat .mat-chiffre-tete { gap: 6px; }
+  .mat .mat-chiffre-titres strong { font-size: 14px; line-height: 1.15; }
+  .mat .mat-chiffre-titres small { font-size: 11px; line-height: 1.25; }
+  .mat .mat-chiffre-nb { font-size: 30px; margin-top: 0; }
+  .mat .mat-repartition { gap: 2px; margin-top: 6px; font-size: 12px; line-height: 1.3; }
+  .mat .mat-ouvrir { margin-top: 8px; padding: 7px 12px; font-size: 12px; }
+}
