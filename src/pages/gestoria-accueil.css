@@ -542,3 +542,44 @@
 @media (max-width: 640px) {
   .mat-vue button { padding: 6px 10px; font-size: 13px; }
 }
+
+/* Cartes du dashboard en teintes vert d'eau (demande d'Amely, 11 déc. 2026) :
+   mails, tâches, agenda, jour/semaine, sessions — fond vert d'eau pâle,
+   bordures #9fd3c7, texte mer #103c42, posidonie #2e7d72 en accents. */
+.mat-carte { background: linear-gradient(160deg, #eef8f5 0%, #ddefea 100%);
+  border: 1px solid #9fd3c7; color: #103c42;
+  box-shadow: 0 8px 24px rgba(16,60,66,.10); }
+.mat-carte:hover { box-shadow: 0 14px 30px rgba(16,60,66,.16); }
+.mat-carte h2, .mat-chiffre-titres strong { color: #103c42; }
+.mat-carte header p, .mat-chiffre-titres small, .mat-vide,
+.mat-texte small, .mat-repartition { color: #2e5a54; }
+.mat-icone { background: #c4e6dc; }
+.mat-chiffre.ouverte { background: linear-gradient(160deg, #ddefea 0%, #c4e6dc 100%);
+  border-color: #2e7d72; }
+.mat-liste li, .mat-agenda li, .mat-jour { background: rgba(255,255,255,.78);
+  border-color: #9fd3c7; }
+.mat-agenda li { border-left-color: #2e7d72; }
+.mat-nb { background: #2e7d72; color: #fff; }
+.mat-boite.gmail, .mat-boite.proton { background: #c4e6dc; color: #103c42; }
+.mat-replie { background: linear-gradient(160deg, #eef8f5 0%, #ddefea 100%);
+  border-color: #9fd3c7; color: #103c42; }
+.mat-jour.aujourdhui { background: #c4e6dc; border-color: #2e7d72; }
+.mat-jour-liste li { border-color: #9fd3c7; border-left-color: #2e7d72; }
+.mat-jour.aujourdhui .mat-jour-liste li { border-color: #2e7d72; }
+
+/* Boutons d'action par mail : « Supprimer » dépose une demande que Muse
+   exécute dans Gmail/Proton (le QG n'y a pas d'accès direct), « C'est
+   traité » retire simplement le mail de la synthèse. */
+.mat-mail-actions { flex: none; display: flex; flex-direction: column; gap: 5px; }
+.mat-mail-actions button { font: inherit; font-size: 12.5px; font-weight: 700;
+  color: #103c42; background: rgba(255,255,255,.85); border: 1px solid #9fd3c7;
+  border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap;
+  transition: background .15s ease; }
+.mat-mail-actions button:hover:not(:disabled) { background: #9fd3c7; }
+.mat-mail-actions button:disabled { opacity: .45; cursor: default; }
+.mat-mail-attente { opacity: .75; }
+.mat-attente { color: #2e7d72 !important; font-weight: 700; }
+@media (max-width: 640px) {
+  .mat-mail-actions { flex-direction: row; }
+  .mat-liste li { flex-wrap: wrap; }
+}

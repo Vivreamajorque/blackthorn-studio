@@ -282,13 +282,20 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
-  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d’importance : a_repondre, a_trier, a_jeter (l’ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé. Donne message_id dès que tu le connais : c’est lui qui permet de supprimer le bon mail quand Amely clique « Supprimer » dans le QG.', object({
     items: { type: 'array', maxItems: 60, items: object({
       boite: { type: 'string', enum: ['gmail', 'proton'] }, de: text, sujet: text, apercu: text,
       categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'a_jeter', 'info'] },
       domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication'] }, date: text,
+      message_id: { type: 'string', description: 'Identifiant du message dans Gmail ou Proton, pour pouvoir le mettre à la corbeille à la demande d’Amely' },
     }, ['boite', 'sujet', 'categorie']) },
   }, ['items']), false),
+  tool('mails_actions_lire', 'Lire les suppressions de mails demandées par Amely dans le QG (bouton « Supprimer » de la carte « Tes mails ») et encore en attente. Le QG n’a pas d’accès direct Gmail/Proton : c’est à Muse de mettre chaque mail à la corbeille dans sa boîte (par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est le bon), puis de marquer l’action terminée avec mails_actions_terminer. Lecture seule.', object({})),
+  tool('mails_actions_terminer', 'Marquer des suppressions de mails demandées par Amely comme terminées ou en échec, après les avoir réellement faites dans Gmail/Proton (corbeille, jamais suppression définitive). Une action terminée retire aussi le mail de la synthèse affichée dans le QG. Les id viennent de mails_actions_lire.', object({
+    actions: { type: 'array', minItems: 1, maxItems: 60, items: object({
+      id: text, statut: { type: 'string', enum: ['termine', 'echec'] }, resultat: text,
+    }, ['id', 'statut']) },
+  }, ['actions']), false),
 ]
 
 const nowParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T')
@@ -423,6 +430,8 @@ async function callTool(name, args, blob) {
       boite_alfred_a_classer: (crm.alfred?.inbox || []).filter(x => !x.traite).map(x => ({ id: x.id, date: x.date, texte: x.texte, ...(x.sur && { annotation_sur: x.sur.titre }), ...(x.fichier && { fichier: x.fichier.nom + ' (' + x.fichier.mime + ') : lis-le avec alfred_lire_fichier' }) })),
       ce_que_tu_sais_d_amely: (crm.alfred?.profil || []).map(x => x.texte),
       a_valider: (crm.propositions || []).filter(x => x.statut === 'a_valider').map(x => ({ agent: x.agent, titre: x.titre, depuis: x.creeLe })),
+      mails_suppressions_en_attente: (crm.mailsActions || []).filter(x => x.statut === 'en_attente')
+        .map(x => ({ id: x.id, boite: x.boite, message_id: x.messageId || null, de: x.de, sujet: x.sujet, demande_le: x.demandeLe })),
       messages_non_lus: (crm.messages?.items || []).filter(x => !x.vu).map(x => ({ source: x.source, de: x.de, sujet: x.sujet, apercu: x.apercu || '', date: x.date })),
       equipe: Object.fromEntries(Object.entries(crm.agents || {}).map(([k, v]) => [k, { dernier_passage: v.majLe, resume: v.resume, attente: v.attente }])),
       canaux: Object.fromEntries(Object.entries(crm.canaux || {}).map(([k, v]) => [k, { statut: v.statut, lien: v.lien || '', action: v.action || '' }])),
@@ -627,9 +636,38 @@ async function callTool(name, args, blob) {
       id: 'mail_' + randomBytes(6).toString('hex'), boite: x.boite, de: String(x.de || '').slice(0, 120),
       sujet: String(x.sujet).slice(0, 200), apercu: String(x.apercu || '').slice(0, 400),
       categorie: x.categorie === 'info' ? 'a_jeter' : x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
+      messageId: String(x.message_id || '').slice(0, 200),
     }))
     await updateCrm(blob, c => ({ ...c, mailsSynthese: { majLe: nowParis(), items } }))
     return { synthese_deposee: true, mails: items.length, a_repondre: items.filter(x => x.categorie === 'a_repondre').length, a_trier: items.filter(x => x.categorie === 'a_trier').length, a_jeter: items.filter(x => x.categorie === 'a_jeter').length }
+  }
+  if (name === 'mails_actions_lire') {
+    const { data: crm } = await readCrm(blob)
+    const enAttente = (crm.mailsActions || []).filter(x => x.statut === 'en_attente')
+    return { suppressions_en_attente: enAttente.length,
+      actions: enAttente.map(x => ({ id: x.id, action: x.action, boite: x.boite, message_id: x.messageId || null,
+        de: x.de, sujet: x.sujet, demande_le: x.demandeLe,
+        sans_message_id: !x.messageId })),
+      note: 'Mets chaque mail à la corbeille dans sa boîte (jamais de suppression définitive), par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est bien le bon mail. Puis marque chaque action avec mails_actions_terminer.' }
+  }
+  if (name === 'mails_actions_terminer') {
+    const demandes = new Map((args.actions || []).map(a => [String(a.id), a]))
+    let terminees = 0, echecs = 0
+    await updateCrm(blob, c => {
+      const actions = (c.mailsActions || []).map(x => {
+        const a = demandes.get(x.id)
+        if (!a || x.statut !== 'en_attente') return x
+        if (a.statut === 'termine') terminees++; else echecs++
+        return { ...x, statut: a.statut, termineLe: nowParis(), resultat: String(a.resultat || '').slice(0, 300) }
+      })
+      // Une suppression terminée retire le mail de la synthèse affichée.
+      const supprimes = actions.filter(x => x.statut === 'termine' && demandes.has(x.id))
+      const items = (c.mailsSynthese?.items || []).filter(m => !supprimes.some(x =>
+        x.mailId === m.id || (x.messageId && x.messageId === m.messageId && x.boite === m.boite)))
+      return { ...c, mailsActions: actions, mailsSynthese: { ...(c.mailsSynthese || {}), items } }
+    })
+    const introuvables = [...demandes.keys()].length - terminees - echecs
+    return { terminees, echecs, introuvables_ou_deja_traitees: introuvables }
   }
   if (name === 'resume_activite') {
     const { data } = await readWorkspaceData(blob)

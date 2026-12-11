@@ -284,8 +284,27 @@ function cleanMailsSynthese(m) {
       categorie: oneOf(x.categorie === 'info' ? 'a_jeter' : x.categorie, ['a_repondre', 'a_trier', 'a_jeter'], 'a_trier'),
       domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication'], 'clients'),
       date: str(x.date, 25),
+      // Identifiant du message dans Gmail/Proton, déposé par Muse : permet
+      // de supprimer le bon mail quand Amely clique « Supprimer » dans le QG.
+      messageId: str(x.messageId, 200),
     })),
   }
+}
+
+// Actions mails demandées par Amely dans le QG (bouton « Supprimer ») : le QG
+// n'a pas d'accès direct Gmail/Proton, donc la demande attend ici, Muse la
+// lit (mails_actions_lire), met le mail à la corbeille dans la boîte, puis
+// marque l'action terminée (mails_actions_terminer). Rien n'est « supprimé »
+// côté QG tant que Muse ne l'a pas fait.
+function cleanMailsActions(list) {
+  return (Array.isArray(list) ? list : []).filter(x => x && str(x.sujet).trim()).slice(-100).map(x => ({
+    id: str(x.id, 120) || newId('mact'),
+    action: oneOf(x.action, ['supprimer'], 'supprimer'),
+    statut: oneOf(x.statut, ['en_attente', 'termine', 'echec'], 'en_attente'),
+    mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
+    messageId: str(x.messageId, 200), de: str(x.de, 120), sujet: str(x.sujet, 200).trim(),
+    demandeLe: str(x.demandeLe, 25), termineLe: str(x.termineLe, 25), resultat: str(x.resultat, 300),
+  }))
 }
 
 function cleanCrm(data) {
@@ -336,7 +355,7 @@ function cleanCrm(data) {
     importesMaj: str(a.importesMaj, 20),
   }
   return {
-    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese: cleanMailsSynthese(d.mailsSynthese),
+    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese: cleanMailsSynthese(d.mailsSynthese), mailsActions: cleanMailsActions(d.mailsActions),
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
   }
 }

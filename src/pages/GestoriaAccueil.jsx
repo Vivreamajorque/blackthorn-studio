@@ -66,9 +66,26 @@ const CATEGORIES_MAIL = [
 ]
 const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 'a_trier')
 
-function Mails({ crm }) {
+function Mails({ crm, saveCrm, canSave }) {
   const synthese = crm.mailsSynthese || {}
   const items = tableau(synthese.items)
+  // Suppressions demandées par Amely : le QG n'a pas d'accès direct
+  // Gmail/Proton, la demande attend dans crm.mailsActions, Muse la lit
+  // (mails_actions_lire), met le mail à la corbeille, puis marque terminé.
+  // Tant que ce n'est pas fait, on affiche honnêtement « en attente ».
+  const enAttente = tableau(crm.mailsActions).filter(a => a.statut === 'en_attente')
+  const demandePour = m => enAttente.find(a => a.mailId === m.id
+    || (a.messageId && a.messageId === m.messageId && a.boite === m.boite))
+  const supprimer = m => saveCrm(d => tableau(d.mailsActions).some(a => a.statut === 'en_attente' && a.mailId === m.id)
+    ? d
+    : { ...d, mailsActions: [...tableau(d.mailsActions), {
+        id: 'mact_' + Math.random().toString(36).slice(2, 10), action: 'supprimer', statut: 'en_attente',
+        mailId: m.id, boite: m.boite, messageId: m.messageId || '', de: m.de || '', sujet: m.sujet,
+        demandeLe: new Date().toISOString().slice(0, 16), termineLe: '', resultat: '',
+      }] }, 'Suppression demandée, Muse s’en occupe.')
+  const traite = m => saveCrm(d => ({ ...d,
+    mailsSynthese: { ...(d.mailsSynthese || {}), items: tableau(d.mailsSynthese?.items).filter(x => x.id !== m.id) },
+  }), 'Retiré de la liste.')
   const quand = synthese.majLe
     ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
     : 'Gmail et Proton, triés pour toi'
@@ -87,12 +104,22 @@ function Mails({ crm }) {
           if (!liste.length) return null
           return <div key={cle} className="mat-groupe">
             <h3>{icone} {label} <span className="mat-nb">{liste.length}</span></h3>
-            <ul className="mat-liste">{liste.map(m => <li key={m.id}>
-              <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
-              <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
-                <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small></span>
-              <Chip domaine={domaineDe(m)} />
-            </li>)}</ul>
+            <ul className="mat-liste">{liste.map(m => {
+              const demande = demandePour(m)
+              return <li key={m.id} className={demande ? 'mat-mail-attente' : ''}>
+                <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
+                <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
+                  <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small>
+                  {demande && <small className="mat-attente">⏳ En attente de suppression par Muse</small>}</span>
+                <Chip domaine={domaineDe(m)} />
+                <span className="mat-mail-actions">
+                  <button type="button" disabled={!canSave || !!demande}
+                    onClick={() => supprimer(m)}>🗑️ Supprimer</button>
+                  <button type="button" disabled={!canSave || !!demande}
+                    onClick={() => traite(m)}>✅ C’est traité</button>
+                </span>
+              </li>
+            })}</ul>
           </div>
         })}
   </CarteChiffre>
@@ -316,7 +343,7 @@ export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
         : 'Tout est à jour. Belle journée à toi.'}</p>
     </header>
     <div className="mat-cartes">
-      <Mails crm={crm} />
+      <Mails crm={crm} saveCrm={saveCrm} canSave={canSave} />
       <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today} />
     </div>
     <Agenda crm={crm} today={today} onGo={onGo} />
