@@ -271,7 +271,7 @@ function cleanOrganisation(o) {
   })).filter(b => (b.jours.length || b.date) && b.debut && b.fin && b.debut < b.fin) }
 }
 
-// Synthèse mails du matin : Gmail/Proton ne sont pas branchés au QG, Muse les
+// Synthèse mails et messageries du matin : Gmail/Proton/LiveMentor ne sont pas branchés au QG, Muse les
 // lit de son côté et dépose ici le tri (à répondre / à trier / à jeter), daté.
 // Chaque mail porte une synthèse (2-4 phrases) et un verdict pour qu'Amely
 // sache si elle peut traiter depuis le QG ou doit ouvrir sa boîte.
@@ -282,12 +282,15 @@ function cleanMailsSynthese(m) {
   return {
     majLe: str(m.majLe, 25),
     items: (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 60).map(x => ({
-      id: str(x.id, 120) || newId('mail'), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
+      id: str(x.id, 120) || newId('mail'), boite: oneOf(x.boite, ['gmail', 'proton', 'livementor'], 'gmail'),
       de: str(x.de, 120), sujet: str(x.sujet, 200).trim(), apercu: str(x.apercu, 400),
       // Synthèse du mail (ce qu'il dit, ce qui est demandé, échéance) et
       // verdict : traiter_ici = tout est dans la synthèse, décision depuis
       // le QG ; a_lire = il faut ouvrir le mail (raison dans la synthèse).
       synthese: str(x.synthese, 1200).trim(),
+      // Brouillon de réponse préparé par Muse (messagerie LiveMentor) :
+      // Amely le valide ou l'ajuste en session de travail, jamais d'envoi sans elle.
+      brouillonReponse: str(x.brouillonReponse, 2000).trim(),
       verdict: oneOf(x.verdict, ['traiter_ici', 'a_lire'], ''),
       // Lien direct vers le mail ou l'action (questionnaire…), https only.
       lien: url(x.lien),
@@ -318,7 +321,7 @@ function cleanMailsActions(list) {
     id: str(x.id, 120) || newId('mact'),
     action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver', 'annoter'], 'supprimer'),
     statut: oneOf(x.statut, ['en_attente', 'termine', 'echec', 'annule'], 'en_attente'),
-    mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
+    mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton', 'livementor'], 'gmail'),
     messageId: str(x.messageId, 200), de: str(x.de, 120), sujet: str(x.sujet, 200).trim(),
     // Texte libre d'Amely pour le type annoter (« rappeler le 20 »…).
     annotation: str(x.annotation, 500).trim(),

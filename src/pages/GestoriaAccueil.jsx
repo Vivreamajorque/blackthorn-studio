@@ -7,14 +7,14 @@ import { baseCents, devisBase, money } from '../lib/gestoria-crm.js'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
-// en haut, deux petites cartes-chiffres côte à côte — « Tes mails » et
+// en haut, deux petites cartes-chiffres côte à côte — « Tes mails et tes messageries » et
 // « Tes tâches du jour » — repliées par défaut, on clique pour traiter ;
 // en dessous, « Ton agenda du jour » en pleine largeur, visible d'emblée.
 // Pas de bloc « À valider » autonome en haut (demande d'Amely) : les
 // propositions en attente vivent dans « Tes tâches du jour », comptées dans
 // le chiffre et affichées en premier dans le détail déplié.
 // Pas de grand défilement sur ordinateur.
-// Mails : Gmail/Proton ne sont pas branchés au QG. Muse les lit de son côté
+// Mails et messageries : Gmail/Proton/LiveMentor ne sont pas branchés au QG. Muse les lit de son côté
 // et dépose ici une synthèse triée (outil MCP mails_synthese), datée.
 // Sans dépôt, état vide honnête, aucun compteur simulé.
 
@@ -98,7 +98,7 @@ const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 
 function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   const synthese = crm.mailsSynthese || {}
   const items = tableau(synthese.items)
-  // Actions demandées par Amely : le QG n'a pas d'accès direct Gmail/Proton,
+  // Actions demandées par Amely : le QG n'a pas d'accès direct Gmail/Proton/LiveMentor,
   // la demande attend dans crm.mailsActions, Muse la lit
   // (mails_actions_lire), l'exécute dans la boîte à ses passages
   // matin/midi/soir, puis marque terminé. Tant que ce n'est pas fait, on
@@ -118,6 +118,7 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
     supprimer: '⏳ En attente de suppression par Muse',
     desabonner: '⏳ Désabonnement + suppression demandés à Muse',
     archiver: '⏳ Archivage demandé à Muse',
+    archiverLivementor: '⏳ Marqué traité, Muse le retirera de la liste',
   }
   const [brouillons, setBrouillons] = useState({})
   // Mention « Annulé » briève après un clic sur ↩️ Annuler (par mail).
@@ -150,18 +151,18 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   }
   const quand = synthese.majLe
     ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
-    : 'Gmail et Proton, triés pour toi'
+    : 'Gmail, Proton et LiveMentor, triés pour toi'
   const repartition = <p className="mat-repartition">{synthese.majLe
     ? CATEGORIES_MAIL.map(([cle, label, icone]) =>
         <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)
     : <span>Pas encore de synthèse déposée par Muse.</span>}</p>
-  if (!fiche) return <CarteChiffre icone="💌" titre="Tes mails" sousTitre={quand}
+  if (!fiche) return <CarteChiffre icone="💌" titre="Tes mails et tes messageries" sousTitre={quand}
     nombre={synthese.majLe ? items.length : '—'} detail={repartition} onOuvrir={onOuvrir} />
-  return <Fiche icone="💌" titre="Tes mails" sousTitre={quand} onRetour={onRetour}>
+  return <Fiche icone="💌" titre="Tes mails et tes messageries" sousTitre={quand} onRetour={onRetour}>
     {!items.length
       ? <p className="mat-vide">{synthese.majLe
           ? 'Rien à traiter, tout est calme.'
-          : 'Gmail et Proton ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails » et les chiffres apparaîtront ici.'}</p>
+          : 'Gmail, Proton et LiveMentor ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails et messageries » et les chiffres apparaîtront ici.'}</p>
       : CATEGORIES_MAIL.map(([cle, label, icone]) => {
           const liste = items.filter(m => categorieMail(m) === cle)
           if (!liste.length) return null
@@ -174,7 +175,7 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
               // aller lire le mail. Compatibilité : ancien aperçu d'une ligne.
               const syntheseMail = m.synthese || m.apercu || ''
               return <li key={m.id} className={demande ? 'mat-mail-attente' : ''}>
-                <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
+                <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : m.boite === 'livementor' ? '🎓 LiveMentor' : 'Gmail'}</span>
                 <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
                   {m.de && <small>{m.de}</small>}
                   {(m.verdict || m.echeance) && <span className="mat-mail-badges">
@@ -183,8 +184,9 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
                     {m.echeance && <span className="mat-echeance">⏰ Avant le {dateLisible(m.echeance)}</span>}
                   </span>}
                   {syntheseMail && <span className="mat-synthese">{syntheseMail}</span>}
+                  {m.brouillonReponse && <span className="mat-brouillon">✍️ Brouillon de réponse à valider en session de travail :<br />{m.brouillonReponse}</span>}
                   {m.lien && <a className="mat-mail-lien" href={m.lien} target="_blank" rel="noreferrer">Ouvrir le lien du mail ↗</a>}
-                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}
+                  {demande && <small className="mat-attente">{demande.action === 'archiver' && m.boite === 'livementor' ? ATTENTE.archiverLivementor : ATTENTE[demande.action] || ATTENTE.supprimer}
                     {' '}<button type="button" className="mat-annuler" disabled={!canSave}
                       title="Revenir en arrière : Muse n’exécutera pas cette demande"
                       onClick={() => annuler(m, demande)}>↩️ Annuler</button></small>}
@@ -212,15 +214,17 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
                   </span></span>
                 <Chip domaine={domaineDe(m)} />
                 <span className="mat-mail-actions">
+                  {m.boite !== 'livementor' && <>
                   <button type="button" disabled={!canSave || !!demande}
                     title="Muse mettra ce mail à la corbeille dans ta boîte"
                     onClick={() => demander(m, 'supprimer', 'Suppression demandée, Muse s’en occupe.')}>🗑️ Supprimer</button>
                   <button type="button" disabled={!canSave || !!demande}
                     title="Muse te désabonnera de la newsletter de cet expéditeur et mettra ce mail à la corbeille"
                     onClick={() => demander(m, 'desabonner', 'Désabonnement + suppression demandés, Muse s’en occupe.')}>🚫 Se désabonner</button>
+                  </>}
                   <button type="button" disabled={!canSave || !!demande}
-                    title="C’est traité : Muse archivera ce mail (retiré de ta boîte de réception, conservé, pas supprimé)"
-                    onClick={() => demander(m, 'archiver', 'Archivage demandé, Muse s’en occupe.')}>✅ C’est traité · archiver</button>
+                    title={m.boite === 'livementor' ? 'Tu as répondu en session de travail : ce message sortira de la liste, rien n’est envoyé sans toi' : 'C’est traité : Muse archivera ce mail (retiré de ta boîte de réception, conservé, pas supprimé)'}
+                    onClick={() => demander(m, 'archiver', m.boite === 'livementor' ? 'Marqué traité, Muse le retirera de la liste.' : 'Archivage demandé, Muse s’en occupe.')}>✅ {m.boite === 'livementor' ? 'C’est traité' : 'C’est traité · archiver'}</button>
                 </span>
               </li>
             })}</ul>

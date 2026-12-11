@@ -561,6 +561,9 @@
 .mat-agenda li { border-left-color: #2e7d72; }
 .mat-nb { background: #2e7d72; color: #fff; }
 .mat-boite.gmail, .mat-boite.proton { background: #c4e6dc; color: #103c42; }
+.mat-boite.livementor { background: #103c42; color: #ddefea; }
+.mat-brouillon { display: block; margin-top: 6px; padding: 8px 10px; border: 1px dashed #2e7d72; border-radius: 10px; background: rgba(255,255,255,.65); color: #103c42; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mat-fiche .mat-brouillon { font-size: 15.5px; }
 .mat-replie { background: linear-gradient(160deg, #eef8f5 0%, #ddefea 100%);
   border-color: #9fd3c7; color: #103c42; }
 .mat-jour.aujourdhui { background: #c4e6dc; border-color: #2e7d72; }
