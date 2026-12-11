@@ -510,3 +510,35 @@
 @media (min-width: 900px) {
   .mat-agenda-carte .mat-agenda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Sélecteur « Ma journée / Ma semaine » + vue semaine (11 déc. 2026) :
+   petit bloc ludique vert d'eau, semaine compacte sans grand défilement. */
+.mat-carte-titres { flex: 1; min-width: 0; }
+.mat-vue { flex: none; display: inline-flex; gap: 4px; background: #ddefea;
+  border: 1px solid #9fd3c7; border-radius: 999px; padding: 4px; }
+.mat-vue button { font: inherit; font-weight: 700; font-size: 14px; color: #103c42;
+  background: none; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer;
+  transition: background .15s ease; }
+.mat-vue button:hover { background: rgba(159,211,199,.55); }
+.mat-vue button.actif { background: #9fd3c7; color: #103c42;
+  box-shadow: 0 2px 8px rgba(16,60,66,.18); }
+.mat-semaine { display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+@media (min-width: 1180px) {
+  .mat-semaine { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.mat-jour { background: #fff; border: 1px solid #f0e6d2; border-radius: 16px; padding: 10px 12px; }
+.mat-jour.aujourdhui { background: #ddefea; border-color: #9fd3c7; color: #103c42; }
+.mat-jour h3 { margin: 0 0 8px; font-size: 14px; text-transform: capitalize; }
+.mat-jour .mat-vide { font-size: 13px; margin: 0; }
+.mat-jour-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mat-jour-liste li { display: flex; gap: 8px; align-items: flex-start;
+  background: rgba(255,255,255,.75); border: 1px solid #f0e6d2;
+  border-left: 4px solid #2e7d72; border-radius: 10px; padding: 6px 8px; }
+.mat-jour.aujourdhui .mat-jour-liste li { border-color: #9fd3c7; }
+.mat-jour-liste .mat-heure { min-width: 52px; font-size: 13px; }
+.mat-jour-liste strong { font-size: 13px; line-height: 1.25; }
+.mat-jour-liste small { font-size: 12px; }
+@media (max-width: 640px) {
+  .mat-vue button { padding: 6px 10px; font-size: 13px; }
+}

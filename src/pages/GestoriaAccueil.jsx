@@ -20,6 +20,8 @@ import './gestoria-accueil.css'
 const tableau = v => (Array.isArray(v) ? v : [])
 const fait = i => i?.fait || i?.termine || i?.statut === 'fait' || i?.statut === 'termine'
 const dateLisible = iso => iso ? new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
+const jourPlus = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+const jourCourt = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
 const heureLisible = iso => iso && iso.length > 10 ? iso.slice(11, 16).replace(':', ' h ') : ''
 const salut = () => { const h = new Date().getHours(); return h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir' }
 
@@ -29,10 +31,11 @@ function Chip({ domaine }) {
     <span className="mat-dot" style={{ background: d.couleur }} />{d.label}</span>
 }
 
-function Carte({ icone, titre, sousTitre, children, vide, className = '' }) {
+function Carte({ icone, titre, sousTitre, children, vide, className = '', action }) {
   return <section className={'mat-carte ' + className}>
     <header><span className="mat-icone" aria-hidden="true">{icone}</span>
-      <div><h2>{titre}</h2>{sousTitre && <p>{sousTitre}</p>}</div></header>
+      <div className="mat-carte-titres"><h2>{titre}</h2>{sousTitre && <p>{sousTitre}</p>}</div>
+      {action}</header>
     {children || <p className="mat-vide">{vide}</p>}
   </section>
 }
@@ -141,42 +144,89 @@ function SessionsTravail({ crm, today, onGo }) {
   </div>
 }
 
+// Agenda pleine largeur avec petit sélecteur « Ma journée / Ma semaine »
+// (demande d'Amely, 11 déc. 2026) : voir sa journée, ou cocher la semaine
+// pour voir ce qui va suivre. Semaine = 7 prochains jours à partir
+// d'aujourd'hui, groupés par jour : rendez-vous (agenda importé + visios
+// clientes), sessions de travail (tâches datées rattachées à une cliente)
+// et tâches datées du jour. Aucun événement inventé : jour vide = « Rien
+// de calé ».
 function Agenda({ crm, today, onGo }) {
+  const [vue, setVue] = useState('jour')
   const [evenements, setEvenements] = useState(null)
   const [erreur, setErreur] = useState(false)
+  const finSemaine = jourPlus(today, 6)
   useEffect(() => {
     let annule = false
-    fetch('/api/gestoria-agenda?from=' + today + '&to=' + today)
+    fetch('/api/gestoria-agenda?from=' + today + '&to=' + finSemaine)
       .then(r => r.ok ? r.json() : Promise.reject(new Error('agenda')))
       .then(d => { if (!annule) setEvenements(tableau(d?.events)) })
       .catch(() => { if (!annule) { setEvenements([]); setErreur(true) } })
     return () => { annule = true }
-  }, [today])
+  }, [today, finSemaine])
   const visios = tableau(crm.projets).flatMap(p => {
     const client = tableau(crm.clients).find(c => c.id === p.clientId)
     return [...tableau(p.creneaux).filter(c => c.reserve).map(c => c.date), p.prochainRdv]
-      .filter(d => d && d.slice(0, 10) === today)
+      .filter(d => d && d.slice(0, 10) >= today && d.slice(0, 10) <= finSemaine)
       .map(d => ({ id: p.id + d, title: 'Visio ' + (client?.nom || p.nom), start: d, type: 'client' }))
   })
   const tous = [...tableau(evenements), ...visios]
     .filter((e, i, a) => a.findIndex(x => x.title === e.title && x.start === e.start) === i)
     .sort((a, b) => String(a.start).localeCompare(String(b.start)))
   const maintenant = new Date().toTimeString().slice(0, 5)
-  return <Carte icone="🌞" titre="Ton agenda du jour" sousTitre={dateLisible(today)} className="mat-agenda-carte">
+  const ligneRdv = e => {
+    const heure = heureLisible(e.start)
+    const passe = e.start.slice(0, 10) === today && heure && e.start.slice(11, 16) < maintenant
+    return <li key={e.id || e.title + e.start} className={passe ? 'passe' : ''}>
+      <span className="mat-heure">{e.allDay || !heure ? 'Journée' : heure}</span>
+      <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
+      <Chip domaine={e.type === 'client' ? 'clients' : domaineDe({ titre: e.title })} />
+    </li>
+  }
+  const selecteur = <div className="mat-vue" role="group" aria-label="Voir ma journée ou ma semaine">
+    {[['jour', '🌞 Ma journée'], ['semaine', '🗓️ Ma semaine']].map(([cle, label]) =>
+      <button key={cle} type="button" aria-pressed={vue === cle}
+        className={vue === cle ? 'actif' : ''} onClick={() => setVue(cle)}>{label}</button>)}
+  </div>
+  const duJour = tous.filter(e => e.start.slice(0, 10) === today)
+  // Semaine : par jour, rendez-vous + sessions clientes + tâches datées.
+  const semaine = Array.from({ length: 7 }, (_, n) => jourPlus(today, n)).map(jour => {
+    const rdvs = tous.filter(e => e.start.slice(0, 10) === jour)
+    const sessions = tableau(crm.taches)
+      .filter(t => !fait(t) && creeApresReset(t) && t.clientId && dateDe(t) === jour)
+      .map(t => ({ id: t.id, texte: (tableau(crm.clients).find(c => c.id === t.clientId)?.nom || 'Cliente') + ' — ' + titreDe(t) }))
+    const taches = tableau(crm.taches)
+      .filter(t => !fait(t) && creeApresReset(t) && !t.clientId && dateDe(t) && (jour === today ? dateDe(t) <= today : dateDe(t) === jour))
+      .map(t => ({ id: t.id, texte: titreDe(t), domaine: domaineDe(t) }))
+    return { jour, rdvs, sessions, taches }
+  })
+  return <Carte icone="🌞" titre={vue === 'jour' ? 'Ton agenda du jour' : 'Ta semaine'}
+    sousTitre={vue === 'jour' ? dateLisible(today) : 'Du ' + jourCourt(today) + ' au ' + jourCourt(finSemaine)}
+    className="mat-agenda-carte" action={selecteur}>
     {evenements === null ? <p className="mat-vide">Je regarde ton agenda…</p>
       : <>
         {erreur && <p className="mat-vide">Agenda externe momentanément indisponible, voici ce que le QG connaît.</p>}
-        {tous.length === 0 ? <p className="mat-vide">Rien de calé aujourd’hui. Journée libre, profites-en.</p>
-          : <ol className="mat-agenda">{tous.map(e => {
-            const heure = heureLisible(e.start)
-            const passe = heure && e.start.slice(11, 16) < maintenant
-            return <li key={e.id || e.title + e.start} className={passe ? 'passe' : ''}>
-              <span className="mat-heure">{e.allDay || !heure ? 'Journée' : heure}</span>
-              <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
-              <Chip domaine={e.type === 'client' ? 'clients' : domaineDe({ titre: e.title })} />
-            </li>
-          })}</ol>}
-        <SessionsTravail crm={crm} today={today} onGo={onGo} />
+        {vue === 'jour' ? <>
+          {duJour.length === 0 ? <p className="mat-vide">Rien de calé aujourd’hui. Journée libre, profites-en.</p>
+            : <ol className="mat-agenda">{duJour.map(ligneRdv)}</ol>}
+          <SessionsTravail crm={crm} today={today} onGo={onGo} />
+        </> : <div className="mat-semaine">{semaine.map(({ jour, rdvs, sessions, taches }) =>
+          <section key={jour} className={'mat-jour' + (jour === today ? ' aujourdhui' : '')}>
+            <h3>{jour === today ? 'Aujourd’hui · ' : ''}{jourCourt(jour)}</h3>
+            {rdvs.length + sessions.length + taches.length === 0
+              ? <p className="mat-vide">Rien de calé.</p>
+              : <ul className="mat-jour-liste">
+                  {rdvs.map(e => <li key={e.id || e.title + e.start}>
+                    <span className="mat-heure">{e.allDay || !heureLisible(e.start) ? 'Journée' : heureLisible(e.start)}</span>
+                    <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
+                  </li>)}
+                  {sessions.map(s => <li key={s.id}><span className="mat-heure">🧑‍💻</span>
+                    <span className="mat-texte"><strong>{s.texte}</strong><small>Session de travail</small></span></li>)}
+                  {taches.map(t => <li key={t.id}><span className="mat-heure">🎈</span>
+                    <span className="mat-texte"><strong>{t.texte}</strong></span>
+                    <Chip domaine={t.domaine} /></li>)}
+                </ul>}
+          </section>)}</div>}
         {onGo && <button type="button" className="mat-lien" onClick={() => onGo('agenda')}>Ouvrir l’agenda complet →</button>}
       </>}
   </Carte>
