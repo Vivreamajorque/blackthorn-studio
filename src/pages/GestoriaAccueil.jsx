@@ -3,6 +3,7 @@ import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { DOMAINES, creeApresReset, dateDe, domaineDe, titreDe } from '../lib/gestoria-reset.mjs'
 import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
 import { Proposition, propositionsAValider } from './AValider.jsx'
+import { baseCents, money } from '../lib/gestoria-crm.js'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
@@ -431,7 +432,65 @@ function SuiviReplie({ crm, today, onGo }) {
   </details>
 }
 
-export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
+// Chiffre d'affaires à l'instant T (demande d'Amely, 11 déc. 2026) :
+// sous l'agenda, une carte pleine largeur avec le CA HT du mois en cours
+// et de l'année en cours, plus un petit graphique en barres par mois de
+// l'année (mois courant en évidence). Source : les factures émises déjà
+// chargées dans le dashboard (entries, entité personnelle d'Amely — jamais
+// Blackthorn), montant HT = baseCents, comme l'onglet Pilotage. Aucun
+// chiffre inventé : pas de facture = état honnête. L'objectif 200 000 €
+// est celui de 2027, il n'est pas affiché comme jauge de l'année en cours.
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+function ChiffreAffaires({ entries, today, onGo }) {
+  const annee = today.slice(0, 4)
+  const moisCourant = Number(today.slice(5, 7)) - 1
+  const mensuel = Array(12).fill(0)
+  const nbMensuel = Array(12).fill(0)
+  for (const e of tableau(entries)) {
+    if (e.kind !== 'invoice' || (e.entity || 'independent') !== 'independent') continue
+    if (!String(e.date || '').startsWith(annee)) continue
+    const m = Number(e.date.slice(5, 7)) - 1
+    if (m >= 0 && m < 12) { mensuel[m] += baseCents(e) || 0; nbMensuel[m] += 1 }
+  }
+  const caMois = mensuel[moisCourant]
+  const caAnnee = mensuel.reduce((s, v) => s + v, 0)
+  const max = Math.max(...mensuel)
+  const nomMois = new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' })
+  return <Carte icone="📈" titre="Ton chiffre d’affaires"
+    sousTitre={'Facturé HT · ' + nomMois + ' ' + annee + ' et année ' + annee}
+    className="mat-ca-carte">
+    <div className="mat-ca-totaux">
+      <div className="mat-ca-total">
+        <span>Ce mois-ci ({nomMois})</span>
+        <strong>{money(caMois)}</strong>
+        <small>{nbMensuel[moisCourant]
+          ? nbMensuel[moisCourant] + ' facture' + (nbMensuel[moisCourant] > 1 ? 's' : '') + ' émise' + (nbMensuel[moisCourant] > 1 ? 's' : '')
+          : 'Pas encore de facture ce mois-ci'}</small>
+      </div>
+      <div className="mat-ca-total">
+        <span>Depuis le 1er janvier {annee}</span>
+        <strong>{money(caAnnee)}</strong>
+        <small>{nbMensuel.reduce((s, v) => s + v, 0)} facture{nbMensuel.reduce((s, v) => s + v, 0) > 1 ? 's' : ''} émise{nbMensuel.reduce((s, v) => s + v, 0) > 1 ? 's' : ''} cette année</small>
+      </div>
+    </div>
+    {caAnnee > 0
+      ? <div className="mat-ca-graph" role="img"
+          aria-label={'Chiffre d’affaires HT par mois en ' + annee + ' : ' +
+            mensuel.map((v, i) => MOIS_COURTS[i] + ' ' + money(v)).join(', ')}>
+          {mensuel.map((v, i) => <div key={i}
+            className={'mat-ca-col' + (i === moisCourant ? ' courant' : '') + (i > moisCourant ? ' futur' : '')}
+            title={MOIS_COURTS[i] + ' ' + annee + ' : ' + money(v) + ' HT'}>
+            <span className="mat-ca-valeur">{v > 0 ? money(v) : ''}</span>
+            <span className="mat-ca-barre" style={{ height: (max ? Math.max(v / max * 100, v > 0 ? 4 : 0) : 0) + '%' }} />
+            <span className="mat-ca-mois">{MOIS_COURTS[i]}</span>
+          </div>)}
+        </div>
+      : <p className="mat-vide">Pas encore de facture émise en {annee}. Dès qu’une facture part, ton chiffre apparaît ici, mois par mois.</p>}
+    {onGo && <button type="button" className="mat-lien" onClick={() => onGo('pilotage')}>Voir le détail dans Pilotage →</button>}
+  </Carte>
+}
+
+export default function GestoriaAccueil({ entries = [], crm = {}, saveCrm, canSave, onGo }) {
   const today = todayInSpain()
   // Vue courante : dashboard, ou fiche pleine largeur mails / tâches.
   // Les deux cartes-chiffres restent toujours visibles côte à côte sur le
@@ -463,6 +522,7 @@ export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
                 onOuvrir={() => setVue('taches')} />
             </div>
             <Agenda crm={crm} today={today} onGo={onGo} />
+            <ChiffreAffaires entries={entries} today={today} onGo={onGo} />
             <SuiviReplie crm={crm} today={today} onGo={onGo} />
           </>}
   </main>
