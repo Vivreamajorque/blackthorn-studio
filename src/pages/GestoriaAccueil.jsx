@@ -6,8 +6,10 @@ import AValider, { propositionsAValider } from './AValider.jsx'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
-// trois synthèses évidentes — mails triés, agenda du jour, tâches du jour —
-// plus la file « À valider ». Beau, fluide, ludique, rien de plus.
+// en haut, deux petites cartes-chiffres côte à côte — « Tes mails » et
+// « Tes tâches du jour » — repliées par défaut, on clique pour traiter ;
+// en dessous, « Ton agenda du jour » en pleine largeur, visible d'emblée ;
+// plus la file « À valider ». Pas de grand défilement sur ordinateur.
 // Mails : Gmail/Proton ne sont pas branchés au QG. Muse les lit de son côté
 // et dépose ici une synthèse triée (outil MCP mails_synthese), datée.
 // Sans dépôt, état vide honnête, aucun compteur simulé.
@@ -24,43 +26,70 @@ function Chip({ domaine }) {
     <span className="mat-dot" style={{ background: d.couleur }} />{d.label}</span>
 }
 
-function Carte({ icone, titre, sousTitre, children, vide }) {
-  return <section className="mat-carte">
+function Carte({ icone, titre, sousTitre, children, vide, className = '' }) {
+  return <section className={'mat-carte ' + className}>
     <header><span className="mat-icone" aria-hidden="true">{icone}</span>
       <div><h2>{titre}</h2>{sousTitre && <p>{sousTitre}</p>}</div></header>
     {children || <p className="mat-vide">{vide}</p>}
   </section>
 }
 
+// Petite carte-chiffre : le nombre d'abord, le détail seulement au clic.
+function CarteChiffre({ icone, titre, nombre, detail, sousTitre, children }) {
+  const [ouvert, setOuvert] = useState(false)
+  return <section className={'mat-carte mat-chiffre' + (ouvert ? ' ouverte' : '')}>
+    <button type="button" className="mat-chiffre-tete" aria-expanded={ouvert}
+      onClick={() => setOuvert(v => !v)}>
+      <span className="mat-icone" aria-hidden="true">{icone}</span>
+      <span className="mat-chiffre-titres"><strong>{titre}</strong>
+        {sousTitre && <small>{sousTitre}</small>}</span>
+      <span className="mat-chiffre-nb">{nombre}</span>
+      <span className="mat-chevron" aria-hidden="true">{ouvert ? '▾' : '▸'}</span>
+    </button>
+    {detail}
+    {ouvert && <div className="mat-chiffre-detail">{children}</div>}
+  </section>
+}
+
+// Ordre d'importance demandé par Amely : à répondre d'abord, puis à trier,
+// puis à jeter. Compatibilité : l'ancienne catégorie « info » compte en « à jeter ».
 const CATEGORIES_MAIL = [
   ['a_repondre', 'À répondre', '✍️'],
   ['a_trier', 'À trier', '🗂️'],
-  ['info', 'Pour info', '👀'],
+  ['a_jeter', 'À jeter', '🗑️'],
 ]
+const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 'a_trier')
 
 function Mails({ crm }) {
   const synthese = crm.mailsSynthese || {}
   const items = tableau(synthese.items)
-  if (!items.length) return <Carte icone="💌" titre="Tes mails" sousTitre="Gmail et Proton, triés pour toi"
-    vide={synthese.majLe
-      ? 'Dernière synthèse déposée par Muse le ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '') + ' : rien à traiter, tout est calme.'
-      : 'Pas encore de synthèse déposée. Gmail et Proton ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails » et il apparaîtra ici.'} />
-  return <Carte icone="💌" titre="Tes mails"
-    sousTitre={'Synthèse triée par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')}>
-    {CATEGORIES_MAIL.map(([cle, label, icone]) => {
-      const liste = items.filter(m => (m.categorie || 'a_trier') === cle)
-      if (!liste.length) return null
-      return <div key={cle} className="mat-groupe">
-        <h3>{icone} {label} <span className="mat-nb">{liste.length}</span></h3>
-        <ul className="mat-liste">{liste.map(m => <li key={m.id}>
-          <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
-          <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
-            <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small></span>
-          <Chip domaine={domaineDe(m)} />
-        </li>)}</ul>
-      </div>
-    })}
-  </Carte>
+  const quand = synthese.majLe
+    ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
+    : 'Gmail et Proton, triés pour toi'
+  const repartition = <p className="mat-repartition">{synthese.majLe
+    ? CATEGORIES_MAIL.map(([cle, label, icone]) =>
+        <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)
+    : <span>Pas encore de synthèse déposée par Muse.</span>}</p>
+  return <CarteChiffre icone="💌" titre="Tes mails" sousTitre={quand}
+    nombre={synthese.majLe ? items.length : '—'} detail={repartition}>
+    {!items.length
+      ? <p className="mat-vide">{synthese.majLe
+          ? 'Rien à traiter, tout est calme.'
+          : 'Gmail et Proton ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails » et les chiffres apparaîtront ici.'}</p>
+      : CATEGORIES_MAIL.map(([cle, label, icone]) => {
+          const liste = items.filter(m => categorieMail(m) === cle)
+          if (!liste.length) return null
+          return <div key={cle} className="mat-groupe">
+            <h3>{icone} {label} <span className="mat-nb">{liste.length}</span></h3>
+            <ul className="mat-liste">{liste.map(m => <li key={m.id}>
+              <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
+              <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
+                <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small></span>
+              <Chip domaine={domaineDe(m)} />
+            </li>)}</ul>
+          </div>
+        })}
+  </CarteChiffre>
 }
 
 // Sessions de travail par cliente, intégrées à l'agenda : visios calées
@@ -130,7 +159,7 @@ function Agenda({ crm, today, onGo }) {
     .filter((e, i, a) => a.findIndex(x => x.title === e.title && x.start === e.start) === i)
     .sort((a, b) => String(a.start).localeCompare(String(b.start)))
   const maintenant = new Date().toTimeString().slice(0, 5)
-  return <Carte icone="🌞" titre="Ton agenda du jour" sousTitre={dateLisible(today)}>
+  return <Carte icone="🌞" titre="Ton agenda du jour" sousTitre={dateLisible(today)} className="mat-agenda-carte">
     {evenements === null ? <p className="mat-vide">Je regarde ton agenda…</p>
       : <>
         {erreur && <p className="mat-vide">Agenda externe momentanément indisponible, voici ce que le QG connaît.</p>}
@@ -151,24 +180,30 @@ function Agenda({ crm, today, onGo }) {
 }
 
 function Taches({ crm, saveCrm, canSave, today }) {
-  const [toutVoir, setToutVoir] = useState(false)
   const taches = tableau(crm.taches)
     .filter(t => !fait(t) && creeApresReset(t) && dateDe(t) && dateDe(t) <= today)
     .sort((a, b) => dateDe(a).localeCompare(dateDe(b)))
   const cocher = t => saveCrm(d => ({ ...d, taches: tableau(d.taches).map(x => x.id === t.id ? { ...x, fait: true, faitLe: today } : x) }), 'Bravo, c’est fait.')
-  if (!taches.length) return <Carte icone="🎈" titre="Tes tâches du jour" sousTitre="Ce que tu dois faire aujourd’hui"
-    vide="Rien de daté pour aujourd’hui. Tout est à jour, tu peux souffler." />
-  return <Carte icone="🎈" titre="Tes tâches du jour" sousTitre={taches.length + ' chose' + (taches.length > 1 ? 's' : '') + ' à faire, une à la fois'}>
-    <ul className="mat-liste mat-taches">{(toutVoir ? taches : taches.slice(0, 5)).map(t => <li key={t.id}>
-      <input type="checkbox" aria-label={'Fait : ' + titreDe(t)} disabled={!canSave} onChange={() => cocher(t)} />
-      <span className="mat-texte"><strong className="mat-titre" title={titreDe(t)}>{titreDe(t)}</strong>
-        <small className="mat-titre">{[dateDe(t) < today ? 'depuis le ' + dateLisible(dateDe(t)) : '', t.detail].filter(Boolean).join(' · ')}</small></span>
-      <Chip domaine={domaineDe(t)} />
-    </li>)}</ul>
-    {taches.length > 5 && <button type="button" className="mat-lien" aria-expanded={toutVoir}
-      onClick={() => setToutVoir(v => !v)}>
-      {toutVoir ? 'Replier' : 'Voir les ' + (taches.length - 5) + ' autres'}</button>}
-  </Carte>
+  const parDomaine = Object.keys(DOMAINES)
+    .map(d => [d, taches.filter(t => domaineDe(t) === d)])
+    .filter(([, liste]) => liste.length)
+  const repartition = <p className="mat-repartition">{taches.length
+    ? parDomaine.map(([d, liste]) => <span key={d}><Chip domaine={d} /> <strong>{liste.length}</strong></span>)
+    : <span>Rien de daté pour aujourd’hui, tout est à jour.</span>}</p>
+  return <CarteChiffre icone="🎈" titre="Tes tâches du jour"
+    sousTitre={taches.length ? 'Choses à faire, clique pour traiter' : 'Ce que tu dois faire aujourd’hui'}
+    nombre={taches.length} detail={repartition}>
+    {!taches.length
+      ? <p className="mat-vide">Tout est à jour, tu peux souffler.</p>
+      : parDomaine.map(([d, liste]) => <div key={d} className="mat-groupe">
+          <h3>{DOMAINES[d].label} <span className="mat-nb">{liste.length}</span></h3>
+          <ul className="mat-liste mat-taches">{liste.map(t => <li key={t.id}>
+            <input type="checkbox" aria-label={'Fait : ' + titreDe(t)} disabled={!canSave} onChange={() => cocher(t)} />
+            <span className="mat-texte"><strong className="mat-titre" title={titreDe(t)}>{titreDe(t)}</strong>
+              <small className="mat-titre">{[dateDe(t) < today ? 'depuis le ' + dateLisible(dateDe(t)) : '', t.detail].filter(Boolean).join(' · ')}</small></span>
+          </li>)}</ul>
+        </div>)}
+  </CarteChiffre>
 }
 
 function SuiviReplie({ crm, today, onGo }) {
@@ -211,11 +246,11 @@ export default function GestoriaAccueil({ crm = {}, saveCrm, canSave, onGo }) {
         : 'Tout est à jour. Belle journée à toi.'}</p>
     </header>
     <AValider crm={crm} saveCrm={saveCrm} canSave={canSave} />
-    <div className="mat-grille">
+    <div className="mat-cartes">
       <Mails crm={crm} />
-      <Agenda crm={crm} today={today} onGo={onGo} />
       <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today} />
     </div>
+    <Agenda crm={crm} today={today} onGo={onGo} />
     <SuiviReplie crm={crm} today={today} onGo={onGo} />
   </main>
 }

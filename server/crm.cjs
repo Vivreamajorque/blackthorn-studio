@@ -272,7 +272,8 @@ function cleanOrganisation(o) {
 }
 
 // Synthèse mails du matin : Gmail/Proton ne sont pas branchés au QG, Muse les
-// lit de son côté et dépose ici le tri (à répondre / à trier / pour info), daté.
+// lit de son côté et dépose ici le tri (à répondre / à trier / à jeter), daté.
+// Compatibilité : l'ancienne catégorie « info » est rangée en « à jeter ».
 function cleanMailsSynthese(m) {
   m = m && typeof m === 'object' ? m : {}
   return {
@@ -280,7 +281,7 @@ function cleanMailsSynthese(m) {
     items: (Array.isArray(m.items) ? m.items : []).filter(x => x && str(x.sujet).trim()).slice(0, 60).map(x => ({
       id: str(x.id, 120) || newId('mail'), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
       de: str(x.de, 120), sujet: str(x.sujet, 200).trim(), apercu: str(x.apercu, 400),
-      categorie: oneOf(x.categorie, ['a_repondre', 'a_trier', 'info'], 'a_trier'),
+      categorie: oneOf(x.categorie === 'info' ? 'a_jeter' : x.categorie, ['a_repondre', 'a_trier', 'a_jeter'], 'a_trier'),
       domaine: oneOf(x.domaine, ['clients', 'developper', 'compta', 'communication'], 'clients'),
       date: str(x.date, 25),
     })),

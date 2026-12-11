@@ -282,10 +282,10 @@ const TOOLS = [
     }, ['type', 'projet_id', 'titre']) },
   }, ['agent', 'propositions']), false),
   tool('alfred_terminer', 'Marquer une tâche de la matrice comme faite (par son id donné par alfred_point), à la demande d’Amely.', object({ id: text }, ['id']), false),
-  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories : a_repondre, a_trier, info. Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
+  tool('mails_synthese', 'Déposer la synthèse triée des mails d’Amely sur l’accueil du QG (bloc « Tes mails »). Gmail et Proton ne sont pas branchés au QG : Muse les lit de son côté puis dépose ici le tri du moment, qui remplace la synthèse précédente et est daté automatiquement. Catégories, par ordre d'importance : a_repondre, a_trier, a_jeter (l'ancienne valeur info est acceptée et rangée en a_jeter). Liste vide = rien à traiter (état calme daté). Ne dépose que des mails réellement lus, jamais de compteur inventé.', object({
     items: { type: 'array', maxItems: 60, items: object({
       boite: { type: 'string', enum: ['gmail', 'proton'] }, de: text, sujet: text, apercu: text,
-      categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'info'] },
+      categorie: { type: 'string', enum: ['a_repondre', 'a_trier', 'a_jeter', 'info'] },
       domaine: { type: 'string', enum: ['clients', 'developper', 'compta', 'communication'] }, date: text,
     }, ['boite', 'sujet', 'categorie']) },
   }, ['items']), false),
@@ -626,10 +626,10 @@ async function callTool(name, args, blob) {
     const items = (args.items || []).filter(x => x && String(x.sujet || '').trim()).slice(0, 60).map(x => ({
       id: 'mail_' + randomBytes(6).toString('hex'), boite: x.boite, de: String(x.de || '').slice(0, 120),
       sujet: String(x.sujet).slice(0, 200), apercu: String(x.apercu || '').slice(0, 400),
-      categorie: x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
+      categorie: x.categorie === 'info' ? 'a_jeter' : x.categorie, domaine: x.domaine || 'clients', date: String(x.date || '').slice(0, 25),
     }))
     await updateCrm(blob, c => ({ ...c, mailsSynthese: { majLe: nowParis(), items } }))
-    return { synthese_deposee: true, mails: items.length, a_repondre: items.filter(x => x.categorie === 'a_repondre').length, a_trier: items.filter(x => x.categorie === 'a_trier').length }
+    return { synthese_deposee: true, mails: items.length, a_repondre: items.filter(x => x.categorie === 'a_repondre').length, a_trier: items.filter(x => x.categorie === 'a_trier').length, a_jeter: items.filter(x => x.categorie === 'a_jeter').length }
   }
   if (name === 'resume_activite') {
     const { data } = await readWorkspaceData(blob)

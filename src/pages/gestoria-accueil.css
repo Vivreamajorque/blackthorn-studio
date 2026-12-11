@@ -479,3 +479,33 @@
 .mat-taches small { font-size: 12px; line-height: 1.25; }
 .mat-taches input[type="checkbox"] { width: 18px; height: 18px; }
 .mat-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Disposition demandée par Amely (11 déc. 2026) : petites cartes-chiffres
+   côte à côte en haut (repliées, clic pour traiter), agenda pleine largeur
+   en dessous. Objectif : pas de grand défilement sur ordinateur. */
+.mat { gap: 14px; }
+.mat-hero { padding: 18px 24px; }
+.mat-hero h1 { font-size: clamp(24px, 3vw, 32px); }
+.mat-sous { font-size: 15px; }
+.mat-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 760px) { .mat-cartes { grid-template-columns: 1fr; } }
+.mat-chiffre { padding: 14px 16px; }
+.mat-chiffre.ouverte { background: #ddefea; border-color: #9fd3c7; color: #103c42; }
+.mat-chiffre-tete { display: flex; align-items: center; gap: 12px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.mat-chiffre-titres { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mat-chiffre-titres strong { font-size: 19px; }
+.mat-chiffre-titres small { color: #6b6252; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mat-chiffre.ouverte .mat-chiffre-titres small { color: #2e5a54; }
+.mat-chiffre-nb { font-size: 40px; font-weight: 800; line-height: 1; color: #103c42; font-variant-numeric: tabular-nums; }
+.mat-chevron { font-size: 20px; color: #2e7d72; flex: none; }
+.mat-repartition { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 14px; color: #4c4638; }
+.mat-chiffre.ouverte .mat-repartition { color: #103c42; }
+.mat-repartition strong { font-size: 16px; }
+.mat-chiffre-detail { margin-top: 8px; }
+.mat-chiffre-detail .mat-groupe h3 { margin-top: 10px; }
+/* Agenda pleine largeur : rendez-vous en deux colonnes sur ordinateur. */
+.mat-agenda-carte { padding: 16px 18px; }
+@media (min-width: 900px) {
+  .mat-agenda-carte .mat-agenda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
