@@ -3,7 +3,7 @@ import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import { DOMAINES, creeApresReset, dateDe, domaineDe, titreDe } from '../lib/gestoria-reset.mjs'
 import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
 import { Proposition, propositionsAValider } from './AValider.jsx'
-import { baseCents, money } from '../lib/gestoria-crm.js'
+import { baseCents, devisBase, money } from '../lib/gestoria-crm.js'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
@@ -440,8 +440,49 @@ function SuiviReplie({ crm, today, onGo }) {
 // Blackthorn), montant HT = baseCents, comme l'onglet Pilotage. Aucun
 // chiffre inventé : pas de facture = état honnête. L'objectif 200 000 €
 // est celui de 2027, il n'est pas affiché comme jauge de l'année en cours.
+// Ajout du même jour : « facturé / à facturer sur le mois ». Le facturé est
+// le CA du mois ; l'à-facturer vient uniquement des données du QG, comme le
+// bloc « À facturer » des fiches clientes : échéances pas encore facturées
+// (datées ce mois-ci ou en retard), devis signés sans échéancier ni facture,
+// et le mois LiveMentor terminé en attente de facturation. Rien d'identifié
+// = phrase honnête, aucun montant estimé.
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-function ChiffreAffaires({ entries, today, onGo }) {
+function aFacturerCeMois(crm, entries, today) {
+  const mois = today.slice(0, 7)
+  const finMois = mois + '-31'
+  const nomClient = id => tableau(crm.clients).find(c => c.id === id)?.nom || ''
+  const items = []
+  for (const e of tableau(crm.echeances)) {
+    if (e.factureId || !e.date || e.date > finMois || !(e.montantCents > 0)) continue
+    items.push({ id: 'ech:' + e.id, qui: nomClient(e.clientId), quoi: e.label || 'Échéance',
+      date: e.date, retard: e.date < today, montantCents: e.montantCents })
+  }
+  for (const d of tableau(crm.devis)) {
+    if (d.statut !== 'signe') continue
+    if (tableau(crm.echeances).some(e => e.devisId === d.id)) continue
+    const dejaFacture = Object.entries(crm.liens || {}).some(([id, l]) =>
+      l.clientId === d.clientId && tableau(entries).some(i => i.id === id && i.kind === 'invoice'))
+    if (dejaFacture || !(devisBase(d) > 0)) continue
+    items.push({ id: 'dev:' + d.id, qui: nomClient(d.clientId),
+      quoi: 'Devis ' + (d.numero || '') + ' signé, sans échéancier ni facture',
+      date: d.signeLe || d.date || '', retard: false, montantCents: devisBase(d) })
+  }
+  const lmf = crm.livementor?.aFacturer
+  if (lmf && lmf.mois < mois && lmf.montantCents > 0) {
+    const moisLong = new Date(lmf.mois + '-15T12:00:00').toLocaleDateString('fr-FR', { month: 'long' })
+    const moisSuivant = new Date(Date.parse(lmf.mois + '-01T12:00:00Z') + 32 * 864e5).toISOString().slice(0, 7)
+    const dejaFacture = tableau(entries).some(e => e.kind === 'invoice' &&
+      (e.entity || 'independent') === 'independent' &&
+      (e.source === 'livementor' || /livementor/i.test(e.label || '')) &&
+      (String(e.date || '').slice(0, 7) === moisSuivant ||
+        new RegExp(moisLong + '\\s+' + lmf.mois.slice(0, 4), 'i').test(e.label || '')))
+    if (!dejaFacture) items.push({ id: 'lm:' + lmf.mois, qui: 'LiveMentor',
+      quoi: 'Mentorat de ' + moisLong + ' ' + lmf.mois.slice(0, 4),
+      date: '', retard: false, montantCents: lmf.montantCents })
+  }
+  return items.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
+}
+function ChiffreAffaires({ entries, crm, today, onGo }) {
   const annee = today.slice(0, 4)
   const moisCourant = Number(today.slice(5, 7)) - 1
   const mensuel = Array(12).fill(0)
@@ -456,23 +497,43 @@ function ChiffreAffaires({ entries, today, onGo }) {
   const caAnnee = mensuel.reduce((s, v) => s + v, 0)
   const max = Math.max(...mensuel)
   const nomMois = new Date(today + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' })
+  const aFacturer = aFacturerCeMois(crm || {}, entries, today)
+  const totalAFacturer = aFacturer.reduce((s, i) => s + i.montantCents, 0)
+  const nbAnnee = nbMensuel.reduce((s, v) => s + v, 0)
   return <Carte icone="📈" titre="Ton chiffre d’affaires"
     sousTitre={'Facturé HT · ' + nomMois + ' ' + annee + ' et année ' + annee}
     className="mat-ca-carte">
     <div className="mat-ca-totaux">
       <div className="mat-ca-total">
-        <span>Ce mois-ci ({nomMois})</span>
+        <span>Facturé en {nomMois}</span>
         <strong>{money(caMois)}</strong>
         <small>{nbMensuel[moisCourant]
-          ? nbMensuel[moisCourant] + ' facture' + (nbMensuel[moisCourant] > 1 ? 's' : '') + ' émise' + (nbMensuel[moisCourant] > 1 ? 's' : '')
+          ? nbMensuel[moisCourant] + ' facture' + (nbMensuel[moisCourant] > 1 ? 's' : '') + ' émise' + (nbMensuel[moisCourant] > 1 ? 's' : '') + ' ce mois-ci'
           : 'Pas encore de facture ce mois-ci'}</small>
+      </div>
+      <div className="mat-ca-total">
+        <span>À facturer en {nomMois}</span>
+        <strong>{money(totalAFacturer)}</strong>
+        <small>{aFacturer.length
+          ? aFacturer.length + ' montant' + (aFacturer.length > 1 ? 's' : '') + ' en attente de facture'
+          : 'Rien à facturer d’identifié ce mois-ci'}</small>
       </div>
       <div className="mat-ca-total">
         <span>Depuis le 1er janvier {annee}</span>
         <strong>{money(caAnnee)}</strong>
-        <small>{nbMensuel.reduce((s, v) => s + v, 0)} facture{nbMensuel.reduce((s, v) => s + v, 0) > 1 ? 's' : ''} émise{nbMensuel.reduce((s, v) => s + v, 0) > 1 ? 's' : ''} cette année</small>
+        <small>{nbAnnee} facture{nbAnnee > 1 ? 's' : ''} émise{nbAnnee > 1 ? 's' : ''} cette année</small>
       </div>
     </div>
+    {aFacturer.length > 0 && <div className="mat-ca-afacturer">
+      <p>À facturer, d’après ton QG (échéances et devis signés pas encore facturés) :</p>
+      <ul>
+        {aFacturer.map(i => <li key={i.id}>
+          <span>{[i.qui, i.quoi].filter(Boolean).join(' · ')}
+            {i.date && <small>{i.retard ? ' · prévu le ' + jourCourt(i.date) + ', en retard' : ' · le ' + jourCourt(i.date)}</small>}</span>
+          <b>{money(i.montantCents)}</b>
+        </li>)}
+      </ul>
+    </div>}
     {caAnnee > 0
       ? <div className="mat-ca-graph" role="img"
           aria-label={'Chiffre d’affaires HT par mois en ' + annee + ' : ' +
@@ -522,7 +583,7 @@ export default function GestoriaAccueil({ entries = [], crm = {}, saveCrm, canSa
                 onOuvrir={() => setVue('taches')} />
             </div>
             <Agenda crm={crm} today={today} onGo={onGo} />
-            <ChiffreAffaires entries={entries} today={today} onGo={onGo} />
+            <ChiffreAffaires entries={entries} crm={crm} today={today} onGo={onGo} />
             <SuiviReplie crm={crm} today={today} onGo={onGo} />
           </>}
   </main>

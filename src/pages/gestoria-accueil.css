@@ -723,7 +723,16 @@
 /* Chiffre d'affaires sous l'agenda (11 déc. 2026) : totaux mois/année HT
    + barres par mois, mois courant en évidence, vert d'eau comme les
    autres cartes. */
-.mat-ca-totaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 6px; }
+.mat-ca-totaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 6px; }
+.mat-ca-afacturer { margin-top: 10px; background: rgba(255, 255, 255, .55);
+  border: 1px solid #9fd3c7; border-radius: 16px; padding: 12px 16px; min-width: 0; }
+.mat-ca-afacturer p { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #2e7d72; }
+.mat-ca-afacturer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mat-ca-afacturer li { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 14px; font-size: 15px; color: #103c42; min-width: 0; }
+.mat-ca-afacturer li span { min-width: 0; overflow-wrap: anywhere; }
+.mat-ca-afacturer li small { color: #35605c; font-size: 13px; }
+.mat-ca-afacturer li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mat-ca-total { background: rgba(255, 255, 255, .55); border: 1px solid #9fd3c7; border-radius: 16px;
   padding: 14px 16px; display: grid; gap: 2px; min-width: 0; }
 .mat-ca-total span { font-size: 14px; font-weight: 700; color: #2e7d72; text-transform: capitalize; }
