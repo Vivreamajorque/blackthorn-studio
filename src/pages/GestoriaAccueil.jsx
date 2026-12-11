@@ -32,6 +32,10 @@ function Chip({ domaine }) {
     <span className="mat-dot" style={{ background: d.couleur }} />{d.label}</span>
 }
 
+// Pastille de domaine d'un événement d'agenda : le type explicite compte
+// (client, compta, perso…), LiveMentor = Clients, sinon le titre décide.
+const domaineAgenda = e => domaineDe({ titre: e.title, type: e.type === 'livementor' ? 'clients' : e.type })
+
 function Carte({ icone, titre, sousTitre, children, vide, className = '', action }) {
   return <section className={'mat-carte ' + className}>
     <header><span className="mat-icone" aria-hidden="true">{icone}</span>
@@ -266,6 +270,7 @@ function SessionsTravail({ crm, today, onGo }) {
             {e.moments.map((m, n) => <small key={n}>{m.quand.slice(0, 10) === today ? 'Aujourd’hui' : dateLisible(m.quand)}{heureLisible(m.quand) ? ' à ' + heureLisible(m.quand) : ''} — {m.quoi}</small>)}
             {e.preparer.length > 0 && <small>À préparer : {e.preparer.join(' · ')}</small>}
           </span>
+          <Chip domaine="clients" />
           {onGo && <button type="button" className="mat-lien" onClick={() => onGo('clients', e.client.id)}>Fiche</button>}
         </li>)}</ul>}
   </div>
@@ -307,7 +312,7 @@ function Agenda({ crm, today, onGo }) {
     return <li key={e.id || e.title + e.start} className={passe ? 'passe' : ''}>
       <span className="mat-heure">{e.allDay || !heure ? 'Journée' : heure}</span>
       <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
-      <Chip domaine={domaineDe({ titre: e.title }) === 'perso' ? 'perso' : e.type === 'client' ? 'clients' : domaineDe({ titre: e.title })} />
+      <Chip domaine={domaineAgenda(e)} />
     </li>
   }
   const selecteur = <div className="mat-vue" role="group" aria-label="Voir ma journée ou ma semaine">
@@ -346,9 +351,11 @@ function Agenda({ crm, today, onGo }) {
                   {rdvs.map(e => <li key={e.id || e.title + e.start}>
                     <span className="mat-heure">{e.allDay || !heureLisible(e.start) ? 'Journée' : heureLisible(e.start)}</span>
                     <span className="mat-texte"><strong>{e.title}</strong>{e.lieu && <small>{e.lieu}</small>}</span>
+                    <Chip domaine={domaineAgenda(e)} />
                   </li>)}
                   {sessions.map(s => <li key={s.id}><span className="mat-heure">🧑‍💻</span>
-                    <span className="mat-texte"><strong>{s.texte}</strong><small>Session de travail</small></span></li>)}
+                    <span className="mat-texte"><strong>{s.texte}</strong><small>Session de travail</small></span>
+                    <Chip domaine="clients" /></li>)}
                   {taches.map(t => <li key={t.id}><span className="mat-heure">🎈</span>
                     <span className="mat-texte"><strong>{t.texte}</strong></span>
                     <Chip domaine={t.domaine} /></li>)}
