@@ -607,7 +607,7 @@ function ClientSummary({ client, crm, saveCrm, entries, invoices, projects, canS
         <div><span>Facturé</span><strong>{money(m.billed)}</strong><small>HT · {invoices.length} facture{invoices.length > 1 ? 's' : ''}</small></div>
         <div><span>Encaissé</span><strong>{money(m.paid)}</strong><small>sur ton compte</small></div>
         {(m.signed > 0 || !m.enCours) && <div className={m.rest ? 'is-key' : ''}><span>Reste à facturer</span><strong>{m.signed ? money(m.rest) : '—'}</strong><small>{m.signed ? 'sur les devis signés' : 'pas de devis signé'}</small></div>}
-        {(m.enCours > 0 || !m.signed) && <div className={m.enCours ? 'is-key' : ''}><span>En cours, pas facturé</span><strong>{money(m.enCours)}</strong><small>{m.enCours ? 'missions en cours' : 'mets un montant sur le projet'}</small></div>}
+        {client.source !== 'livementor' && (m.enCours > 0 || !m.signed) && <div className={m.enCours ? 'is-key' : ''}><span>En cours, pas facturé</span><strong>{money(m.enCours)}</strong><small>{m.enCours ? 'missions en cours' : 'mets un montant sur le projet'}</small></div>}
         <div className={m.due ? 'is-warn' : ''}><span>À encaisser</span><strong>{money(m.due)}</strong><small>{m.overdue.length ? m.overdue.length + ' en retard' : 'factures envoyées'}</small></div>
       </div>
       {m.signed > 0 && <div className="mgc-money-bar" role="img" aria-label={'Encaissé ' + money(m.paid) + ', facturé ' + money(m.billed) + ', signé ' + money(m.signed)}>

@@ -47,12 +47,15 @@ export function clientPotential(entries, crm, client) {
   const invoices = clientInvoices(entries, crm, client)
   const billed = invoices.reduce((s, e) => s + baseCents(e), 0)
   const signed = (crm.devis || []).filter(d => d.clientId === client.id && d.statut === 'signe').reduce((s, d) => s + devisBase(d), 0)
+  // LiveMentor à part : les gains du mois en cours ne sont pas une
+  // « mission pas facturée » (retour d'Amely, 11 déc. 2026), ils sont
+  // facturables le mois suivant et affichés dans leur propre case.
   const lm = client.source === 'livementor' && livementorEstimate(crm.livementor)
-  const enCours = lm ? lm.estimate : signed ? 0 : crm.projets.filter(p => p.clientId === client.id && p.statut !== 'livre').reduce((s, p) => {
+  const enCours = lm || signed ? 0 : crm.projets.filter(p => p.clientId === client.id && p.statut !== 'livre').reduce((s, p) => {
     const done = invoices.filter(e => crm.liens[e.id]?.projetId === p.id).reduce((t, e) => t + baseCents(e), 0)
     return s + Math.max(0, (p.montantCents || 0) - done)
   }, 0)
-  return { invoices, billed, signed, rest: Math.max(0, signed - billed), enCours }
+  return { invoices, billed, signed, rest: Math.max(0, signed - billed), enCours, lmEnCours: lm ? lm.estimate : 0 }
 }
 
 export function useVersionedStore(path, emptyData) {

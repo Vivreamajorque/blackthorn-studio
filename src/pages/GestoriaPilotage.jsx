@@ -147,6 +147,10 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
   const potentials = (crm.clients || []).map(c => ({ client: c, ...clientPotential(entries, crm, c) }))
   const resteAFacturer = potentials.reduce((s, p) => s + p.rest, 0)
   const enCours = potentials.reduce((s, p) => s + p.enCours, 0)
+  // LiveMentor hors de la case « en cours » : gains du mois, case à part.
+  const lmEnCours = potentials.reduce((s, p) => s + (p.lmEnCours || 0), 0)
+  const releveLm = crm.livementor?.releve
+  const detailLm = lmEnCours > 0 ? ['Gagné en ' + (releveLm ? new Date(releveLm.date + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) : 'ce mois-ci') + (releveLm ? ' au relevé du ' + formatDate(releveLm.date) : '') + ', facturable début du mois prochain'] : []
   // Détail lisible des deux totaux, depuis les mêmes données que clientPotential :
   // qui, quel devis/projet, signé combien, déjà facturé combien. Aucun montant inventé.
   const euros0 = cents => Math.round((cents || 0) / 100).toLocaleString('fr-FR') + ' €'
@@ -156,11 +160,6 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
     return p.client.nom + ' · devis ' + (ref ? ref + ' ' : '') + 'signé ' + euros0(p.signed) + ', facturé ' + euros0(p.billed)
   })
   const detailEnCours = potentials.filter(p => p.enCours > 0).flatMap(p => {
-    if (p.client.source === 'livementor') {
-      const releve = crm.livementor?.releve
-      const moisGagne = releve ? new Date(releve.date + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) : 'ce mois-ci'
-      return [p.client.nom + ' · gagné en ' + moisGagne + (releve ? ' au relevé du ' + formatDate(releve.date) : '') + ', facturable début du mois prochain']
-    }
     return crm.projets.filter(pr => pr.clientId === p.client.id && pr.statut !== 'livre').flatMap(pr => {
       const done = p.invoices.filter(e => crm.liens[e.id]?.projetId === pr.id).reduce((t, e) => t + baseCents(e), 0)
       const reste = Math.max(0, (pr.montantCents || 0) - done)
@@ -201,7 +200,9 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
         {detailReste.length > 0 && <ul className="ca-kpi-detail">{detailReste.map(l => <li key={l}>{l}</li>)}</ul>}</div>
       <div><span>En cours, pas encore facturable</span><strong>{euros(enCours)}</strong>
         {detailEnCours.length > 0 && <ul className="ca-kpi-detail">{detailEnCours.map(l => <li key={l}>{l}</li>)}</ul>}</div>
-      <div className="pot"><span>Potentiel {year}</span><strong>{euros(total + resteAFacturer + enCours)}</strong></div>
+      {lmEnCours > 0 && <div><span>LiveMentor, gagné ce mois-ci</span><strong>{euros(lmEnCours)}</strong>
+        <ul className="ca-kpi-detail">{detailLm.map(l => <li key={l}>{l}</li>)}</ul></div>}
+      <div className="pot"><span>Potentiel {year}</span><strong>{euros(total + resteAFacturer + enCours + lmEnCours)}</strong></div>
     </nav>
 
     <div className="ca-row">
@@ -214,7 +215,7 @@ export default function GestoriaPilotage({ entries, crm, year, saveCrm, canSave,
           <ul className="ca-facts">
             {currentMonth >= 0 && <li className={gap >= 0 ? 'ok' : 'warn'}>{gap >= 0 ? 'En avance de ' + euros(gap) : 'En retard de ' + euros(-gap)} sur le rythme prévu</li>}
             {neededPerMonth > 0 && <li>Il faut facturer <b>{euros(neededPerMonth)}</b> par mois d’ici décembre</li>}
-            <li>Reste à trouver : <b>{euros(Math.max(0, objectif - total - resteAFacturer - enCours))}</b> au-delà de ce qui est déjà signé ou en cours</li>
+            <li>Reste à trouver : <b>{euros(Math.max(0, objectif - total - resteAFacturer - enCours - lmEnCours))}</b> au-delà de ce qui est déjà signé ou en cours</li>
           </ul>
         </> : <p className="mgc-muted">Fixe un objectif pour voir ton rythme mois par mois.</p>}
       </section>

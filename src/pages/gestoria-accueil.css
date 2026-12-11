@@ -760,3 +760,57 @@
   .mat-ca-col.courant .mat-ca-valeur { display: block; }
   .mat-ca-mois { font-size: 10.5px; }
 }
+
+/* ===== Mobile (retour d'Amely, 11 déc. 2026 : « sur mon mobile on
+   comprend rien, c'est tout en longueur ») : mails et tâches côte à
+   côte, deux cartes par ligne, agenda pleine largeur en dessous,
+   CA compact. Desktop inchangé, vert d'eau conservé. ===== */
+@media (max-width: 640px) {
+  .mat { padding: 12px 10px 32px; gap: 12px; }
+  .mat-hero { padding: 16px 18px; border-radius: 20px; }
+  .mat-hero h1 { font-size: 24px; }
+  .mat-sous { font-size: 14.5px; }
+  .mat-date { font-size: 13px; }
+  /* Deux cartes-chiffres par ligne, chiffres lisibles. */
+  .mat-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mat-chiffre { padding: 12px; border-radius: 18px; }
+  .mat-chiffre-tete { gap: 8px; align-items: flex-start; }
+  .mat-chiffre .mat-icone { width: 34px; height: 34px; font-size: 18px; border-radius: 10px; }
+  .mat-chiffre-titres strong { font-size: 15px; line-height: 1.2; }
+  .mat-chiffre-titres small { font-size: 11.5px; white-space: normal; line-height: 1.3; }
+  .mat-chiffre-nb { font-size: 32px; margin-left: auto; }
+  .mat-chevron { display: none; }
+  .mat-repartition { gap: 3px 10px; font-size: 12.5px; margin-top: 8px; line-height: 1.35; }
+  .mat-repartition strong { font-size: 14px; }
+  .mat-ouvrir { margin-top: 8px; font-size: 12.5px; padding: 6px 12px; }
+  /* Agenda pleine largeur, blocs horaires lisibles au pouce. */
+  .mat-agenda-carte { padding: 14px; }
+  .mat-carte { padding: 14px; border-radius: 18px; }
+  .mat-carte h2 { font-size: 18px; }
+  .mat-agenda li { padding: 10px 12px; gap: 10px; }
+  .mat-heure { font-size: 14px; }
+  .mat-vue button { min-height: 40px; }
+  /* CA compact : deux totaux par ligne, le troisième en pleine largeur. */
+  .mat-ca-totaux { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mat-ca-total { padding: 11px 12px; border-radius: 14px; }
+  .mat-ca-total:last-child { grid-column: 1 / -1; }
+  .mat-ca-total span { font-size: 12.5px; }
+  .mat-ca-total strong { font-size: 23px; }
+  .mat-ca-total small { font-size: 12.5px; }
+  .mat-ca-afacturer { padding: 10px 12px; }
+  .mat-ca-afacturer li { font-size: 14px; }
+  .mat-ca-graph { height: 125px; }
+  /* Fiches : boutons tactiles, retour facile. */
+  .mat-fiche .mat-mail-actions button { min-height: 44px; flex: 1 1 auto; }
+  .mat-fiche .mat-retour { min-height: 44px; }
+  .mat-fiche .mat-annoter button { min-height: 44px; }
+  .mat-fiche .mat-taches input[type="checkbox"] { width: 28px; height: 28px; }
+  .mat-fiche .mat-taches li { padding: 14px; }
+  .mat-replie { padding: 4px 14px; }
+}
+@media (max-width: 380px) {
+  .mat-chiffre { padding: 10px; }
+  .mat-chiffre .mat-icone { display: none; }
+  .mat-chiffre-nb { font-size: 28px; }
+  .mat-chiffre-titres strong { font-size: 14px; }
+}
