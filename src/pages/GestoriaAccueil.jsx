@@ -69,23 +69,27 @@ const categorieMail = m => m.categorie === 'info' ? 'a_jeter' : (m.categorie || 
 function Mails({ crm, saveCrm, canSave }) {
   const synthese = crm.mailsSynthese || {}
   const items = tableau(synthese.items)
-  // Suppressions demandées par Amely : le QG n'a pas d'accès direct
-  // Gmail/Proton, la demande attend dans crm.mailsActions, Muse la lit
-  // (mails_actions_lire), met le mail à la corbeille, puis marque terminé.
-  // Tant que ce n'est pas fait, on affiche honnêtement « en attente ».
+  // Actions demandées par Amely : le QG n'a pas d'accès direct Gmail/Proton,
+  // la demande attend dans crm.mailsActions, Muse la lit
+  // (mails_actions_lire), l'exécute dans la boîte à ses passages
+  // matin/midi/soir, puis marque terminé. Tant que ce n'est pas fait, on
+  // affiche honnêtement « en attente », rien n'est prétendu fait.
+  // « C'est traité » = archiver : retiré de la boîte de réception, conservé.
   const enAttente = tableau(crm.mailsActions).filter(a => a.statut === 'en_attente')
   const demandePour = m => enAttente.find(a => a.mailId === m.id
     || (a.messageId && a.messageId === m.messageId && a.boite === m.boite))
-  const supprimer = m => saveCrm(d => tableau(d.mailsActions).some(a => a.statut === 'en_attente' && a.mailId === m.id)
+  const ATTENTE = {
+    supprimer: '⏳ En attente de suppression par Muse',
+    desabonner: '⏳ Désabonnement + suppression demandés à Muse',
+    archiver: '⏳ Archivage demandé à Muse',
+  }
+  const demander = (m, action, message) => saveCrm(d => tableau(d.mailsActions).some(a => a.statut === 'en_attente' && a.mailId === m.id)
     ? d
     : { ...d, mailsActions: [...tableau(d.mailsActions), {
-        id: 'mact_' + Math.random().toString(36).slice(2, 10), action: 'supprimer', statut: 'en_attente',
+        id: 'mact_' + Math.random().toString(36).slice(2, 10), action, statut: 'en_attente',
         mailId: m.id, boite: m.boite, messageId: m.messageId || '', de: m.de || '', sujet: m.sujet,
         demandeLe: new Date().toISOString().slice(0, 16), termineLe: '', resultat: '',
-      }] }, 'Suppression demandée, Muse s’en occupe.')
-  const traite = m => saveCrm(d => ({ ...d,
-    mailsSynthese: { ...(d.mailsSynthese || {}), items: tableau(d.mailsSynthese?.items).filter(x => x.id !== m.id) },
-  }), 'Retiré de la liste.')
+      }] }, message)
   const quand = synthese.majLe
     ? 'Triés par Muse · ' + dateLisible(synthese.majLe) + (heureLisible(synthese.majLe) ? ' à ' + heureLisible(synthese.majLe) : '')
     : 'Gmail et Proton, triés pour toi'
@@ -110,13 +114,18 @@ function Mails({ crm, saveCrm, canSave }) {
                 <span className={'mat-boite ' + m.boite}>{m.boite === 'proton' ? 'Proton' : 'Gmail'}</span>
                 <span className="mat-texte"><strong>{m.sujet || 'Sans objet'}</strong>
                   <small>{[m.de, m.apercu].filter(Boolean).join(' · ')}</small>
-                  {demande && <small className="mat-attente">⏳ En attente de suppression par Muse</small>}</span>
+                  {demande && <small className="mat-attente">{ATTENTE[demande.action] || ATTENTE.supprimer}</small>}</span>
                 <Chip domaine={domaineDe(m)} />
                 <span className="mat-mail-actions">
                   <button type="button" disabled={!canSave || !!demande}
-                    onClick={() => supprimer(m)}>🗑️ Supprimer</button>
+                    title="Muse mettra ce mail à la corbeille dans ta boîte"
+                    onClick={() => demander(m, 'supprimer', 'Suppression demandée, Muse s’en occupe.')}>🗑️ Supprimer</button>
                   <button type="button" disabled={!canSave || !!demande}
-                    onClick={() => traite(m)}>✅ C’est traité</button>
+                    title="Muse te désabonnera de la newsletter de cet expéditeur et mettra ce mail à la corbeille"
+                    onClick={() => demander(m, 'desabonner', 'Désabonnement + suppression demandés, Muse s’en occupe.')}>🚫 Se désabonner</button>
+                  <button type="button" disabled={!canSave || !!demande}
+                    title="C’est traité : Muse archivera ce mail (retiré de ta boîte de réception, conservé, pas supprimé)"
+                    onClick={() => demander(m, 'archiver', 'Archivage demandé, Muse s’en occupe.')}>✅ C’est traité · archiver</button>
                 </span>
               </li>
             })}</ul>

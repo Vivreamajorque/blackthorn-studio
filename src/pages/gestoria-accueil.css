@@ -567,9 +567,9 @@
 .mat-jour-liste li { border-color: #9fd3c7; border-left-color: #2e7d72; }
 .mat-jour.aujourdhui .mat-jour-liste li { border-color: #2e7d72; }
 
-/* Boutons d'action par mail : « Supprimer » dépose une demande que Muse
-   exécute dans Gmail/Proton (le QG n'y a pas d'accès direct), « C'est
-   traité » retire simplement le mail de la synthèse. */
+/* Boutons d'action par mail : « Supprimer », « Se désabonner » (désabonnement
+   + corbeille) et « C'est traité · archiver » déposent chacun une demande
+   que Muse exécute dans Gmail/Proton (le QG n'y a pas d'accès direct). */
 .mat-mail-actions { flex: none; display: flex; flex-direction: column; gap: 5px; }
 .mat-mail-actions button { font: inherit; font-size: 12.5px; font-weight: 700;
   color: #103c42; background: rgba(255,255,255,.85); border: 1px solid #9fd3c7;
@@ -580,6 +580,6 @@
 .mat-mail-attente { opacity: .75; }
 .mat-attente { color: #2e7d72 !important; font-weight: 700; }
 @media (max-width: 640px) {
-  .mat-mail-actions { flex-direction: row; }
+  .mat-mail-actions { flex-direction: row; flex-wrap: wrap; }
   .mat-liste li { flex-wrap: wrap; }
 }

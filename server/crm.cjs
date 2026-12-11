@@ -291,15 +291,18 @@ function cleanMailsSynthese(m) {
   }
 }
 
-// Actions mails demandées par Amely dans le QG (bouton « Supprimer ») : le QG
-// n'a pas d'accès direct Gmail/Proton, donc la demande attend ici, Muse la
-// lit (mails_actions_lire), met le mail à la corbeille dans la boîte, puis
-// marque l'action terminée (mails_actions_terminer). Rien n'est « supprimé »
-// côté QG tant que Muse ne l'a pas fait.
+// Actions mails demandées par Amely dans le QG (boutons « Supprimer »,
+// « Se désabonner », « C'est traité · archiver ») : le QG n'a pas d'accès
+// direct Gmail/Proton, donc la demande attend ici, Muse la lit
+// (mails_actions_lire), l'exécute dans la boîte (corbeille, désabonnement +
+// corbeille, ou archivage), puis marque l'action terminée
+// (mails_actions_terminer). Rien n'est prétendu fait côté QG tant que Muse
+// ne l'a pas fait. Compatibilité : les anciennes actions « supprimer »
+// déjà en file restent valables telles quelles.
 function cleanMailsActions(list) {
   return (Array.isArray(list) ? list : []).filter(x => x && str(x.sujet).trim()).slice(-100).map(x => ({
     id: str(x.id, 120) || newId('mact'),
-    action: oneOf(x.action, ['supprimer'], 'supprimer'),
+    action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver'], 'supprimer'),
     statut: oneOf(x.statut, ['en_attente', 'termine', 'echec'], 'en_attente'),
     mailId: str(x.mailId, 120), boite: oneOf(x.boite, ['gmail', 'proton'], 'gmail'),
     messageId: str(x.messageId, 200), de: str(x.de, 120), sujet: str(x.sujet, 200).trim(),
