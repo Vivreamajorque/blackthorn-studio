@@ -277,6 +277,32 @@ function cleanOrganisation(o) {
 // sache si elle peut traiter depuis le QG ou doit ouvrir sa boîte.
 // Compatibilité : l'ancienne catégorie « info » est rangée en « à jeter »,
 // et l'ancien résumé d'une ligne « apercu » reste accepté et affiché.
+
+// Identité stable d'un mail (12 déc. 2026 : des mails déjà cliqués
+// réapparaissaient). Un redépôt de synthèse créait un nouvel id interne,
+// et sans messageId (Proton, LiveMentor) le lien avec l'action demandée
+// était perdu. Règle unique, serveur et affichage : même id interne, ou
+// même boîte + messageId quand les deux existent (deux messageId
+// différents = deux mails différents, même à objet identique), sinon
+// même boîte + expéditeur + objet normalisés.
+const normMail = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/["'«»]/g, '').replace(/\s+/g, ' ').trim()
+function memeMail(a, m) {
+  if (!a || !m) return false
+  if (a.mailId && a.mailId === m.id) return true
+  if (a.id && m.id && a.id === m.id && !a.action) return true
+  if ((a.boite || 'gmail') !== (m.boite || 'gmail')) return false
+  if (a.messageId && m.messageId) return a.messageId === m.messageId
+  return !!normMail(m.sujet) && normMail(a.sujet) === normMail(m.sujet) && normMail(a.de) === normMail(m.de)
+}
+// Un mail dont l'action supprimer/désabonner/archiver est terminée ne
+// revient jamais, même si un passage redépose le même message_id.
+const mailTraite = (actions, m) => (actions || []).some(a => a.statut === 'termine' && a.action !== 'annoter' && memeMail(a, m))
+function mailsPropres(items, actions) {
+  const out = []
+  for (const m of items || []) if (!mailTraite(actions, m) && !out.some(x => memeMail(x, m))) out.push(m)
+  return out
+}
+
 function cleanMailsSynthese(m) {
   m = m && typeof m === 'object' ? m : {}
   return {
@@ -317,7 +343,7 @@ function cleanMailsSynthese(m) {
 // Compatibilité : les anciennes actions déjà en file restent valables.
 function cleanMailsActions(list) {
   return (Array.isArray(list) ? list : []).filter(x => x && str(x.sujet).trim()
-    && (x.action !== 'annoter' || str(x.annotation).trim())).slice(-100).map(x => ({
+    && (x.action !== 'annoter' || str(x.annotation).trim())).slice(-500).map(x => ({
     id: str(x.id, 120) || newId('mact'),
     action: oneOf(x.action, ['supprimer', 'desabonner', 'archiver', 'annoter'], 'supprimer'),
     statut: oneOf(x.statut, ['en_attente', 'termine', 'echec', 'annule'], 'en_attente'),
@@ -376,8 +402,11 @@ function cleanCrm(data) {
     importes: (Array.isArray(a.importes) ? a.importes : []).map(cleanImporte).filter(Boolean).slice(0, 800),
     importesMaj: str(a.importesMaj, 20),
   }
+  const mailsActions = cleanMailsActions(d.mailsActions)
+  const syntheseBrute = cleanMailsSynthese(d.mailsSynthese)
+  const mailsSynthese = { ...syntheseBrute, items: mailsPropres(syntheseBrute.items, mailsActions) }
   return {
-    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese: cleanMailsSynthese(d.mailsSynthese), mailsActions: cleanMailsActions(d.mailsActions),
+    version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese, mailsActions,
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
   }
 }
@@ -420,4 +449,4 @@ async function writeCrm(blob, data, revision) {
   return saved.etag
 }
 
-module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken }
+module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres }

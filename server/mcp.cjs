@@ -2,7 +2,7 @@
 const { createHmac, createHash, randomBytes, timingSafeEqual } = require('crypto')
 const { appOrigin } = require('./session.cjs')
 const { readVersionedBlob } = require('./private-blob.cjs')
-const { readCrm, writeCrm } = require('./crm.cjs')
+const { readCrm, writeCrm, memeMail, mailsPropres } = require('./crm.cjs')
 const { defaultRegime, computeInvoice, nextReference, buildEntry, REGIMES } = require('./invoice.cjs')
 
 const WORKSPACE_PATH = 'mi-gestoria/personal/v1/workspace.json'
@@ -312,6 +312,7 @@ const TOOLS = [
     }, ['boite', 'sujet', 'categorie']) },
     fusionner: { type: 'boolean', description: 'true = ajouter à la synthèse existante sans effacer les autres mails' },
   }, ['items']), false),
+  tool('mails_lire', 'Lire la synthèse mails actuellement affichée dans le QG, séparée en mails à traiter et demandes en attente d’exécution (supprimer, désabonner, archiver). Un mail déjà demandé n’est jamais compté comme à traiter ; un mail dont l’action est terminée n’apparaît plus du tout. Lecture seule, pour vérifier l’état réel après un passage.', object({})),
   tool('mails_actions_lire', 'Lire les actions mails demandées par Amely dans le QG (boutons et champ d’annotation de la carte « Tes mails et tes messageries ») et encore en attente. Quatre types : supprimer = mettre le mail à la corbeille dans sa boîte ; desabonner = désabonner Amely de la newsletter de l’expéditeur ET mettre ce mail à la corbeille ; archiver (« C’est traité ») = archiver le mail, retiré de la boîte de réception mais conservé, jamais supprimé ; annoter = Amely a écrit une annotation libre sur ce mail (« rappeler le 20 », « répondre après la visio de Vanessa », « mettre une date limite vendredi »…) : interprète-la à ton passage sur ses mails et crée ce qu’elle demande, rappel ou tâche datée dans le QG (alfred_noter avec titre et échéance), événement d’agenda si c’est un rendez-vous, échéance du mail si elle demande une date limite, puis marque l’action terminée avec un résultat qui dit ce qui a été créé et pour quand (ce résultat reste affiché sous le mail). Le QG n’a pas d’accès direct Gmail/Proton : c’est à Muse d’exécuter chaque action (par message_id si présent, sinon par expéditeur + objet en vérifiant que c’est le bon mail), puis de la marquer terminée avec mails_actions_terminer. Lecture seule.', object({})),
   tool('mails_actions_terminer', 'Marquer des actions mails demandées par Amely (supprimer, desabonner, archiver, annoter) comme terminées ou en échec, après les avoir réellement faites (corbeille jamais définitive ; désabonnement + corbeille ; archivage sans suppression ; annotation interprétée et rappel/tâche/échéance créé). Une action supprimer, desabonner ou archiver terminée retire aussi le mail de la synthèse affichée dans le QG ; une annotation terminée laisse le mail en place et affiche ton resultat sous l’annotation, donc écris-le pour Amely (« Rappel créé pour le 20 décembre », « Échéance mise au vendredi 19 »…). Les id viennent de mails_actions_lire.', object({
     actions: { type: 'array', minItems: 1, maxItems: 60, items: object({
@@ -697,14 +698,39 @@ async function callTool(name, args, blob) {
     }))
     let total = items
     await updateCrm(blob, c => {
-      if (args.fusionner === true) {
-        const cle = m => m.boite + '|' + (m.messageId || (m.de + '|' + m.sujet).toLowerCase())
-        const nouvelles = new Set(items.map(cle))
-        total = [...items, ...(c.mailsSynthese?.items || []).filter(m => !nouvelles.has(cle(m)))].slice(0, 60)
-      }
+      const existants = c.mailsSynthese?.items || []
+      const actions = c.mailsActions || []
+      // Id stable : un mail redéposé reprend l'id qu'il avait déjà (ou
+      // celui de l'action demandée par Amely), jamais un nouvel id qui
+      // casserait le lien avec « Supprimer », une annotation, etc.
+      const stables = items.map(m => {
+        const avant = existants.find(x => memeMail(x, m))
+        const action = actions.find(a => a.mailId && memeMail(a, m))
+        return { ...m, id: avant?.id || action?.mailId || m.id }
+      })
+      const base = args.fusionner === true
+        ? [...stables, ...existants.filter(m => !stables.some(x => memeMail(x, m)))]
+        : stables
+      // Terminés définitivement écartés + doublons supprimés, dans tous
+      // les cas (fusion ou remplacement).
+      total = mailsPropres(base, actions).slice(0, 60)
       return { ...c, mailsSynthese: { majLe: nowParis(), items: total } }
     })
     return { synthese_deposee: true, mails: total.length, a_repondre: total.filter(x => x.categorie === 'a_repondre').length, a_trier: total.filter(x => x.categorie === 'a_trier').length, a_jeter: total.filter(x => x.categorie === 'a_jeter').length }
+  }
+  if (name === 'mails_lire') {
+    const { data: crm } = await readCrm(blob)
+    const actions = crm.mailsActions || []
+    const enAttente = actions.filter(x => x.statut === 'en_attente' && x.action !== 'annoter')
+    const items = crm.mailsSynthese?.items || []
+    const aTraiter = items.filter(m => !enAttente.some(a => memeMail(a, m)))
+    const bref = m => ({ id: m.id, boite: m.boite, message_id: m.messageId || null, de: m.de, sujet: m.sujet, categorie: m.categorie })
+    return { maj_le: crm.mailsSynthese?.majLe || null, mails_dans_synthese: items.length,
+      a_traiter: aTraiter.length, mails_a_traiter: aTraiter.map(bref),
+      en_attente_execution: enAttente.length,
+      demandes_en_attente: enAttente.map(a => ({ id: a.id, action: a.action, boite: a.boite, message_id: a.messageId || null, de: a.de, sujet: a.sujet, demande_le: a.demandeLe })),
+      actions_terminees_conservees: actions.filter(x => x.statut === 'termine' && x.action !== 'annoter').length,
+      annotations_en_attente: actions.filter(x => x.statut === 'en_attente' && x.action === 'annoter').length }
   }
   if (name === 'mails_actions_lire') {
     const { data: crm } = await readCrm(blob)
@@ -741,7 +767,7 @@ async function callTool(name, args, blob) {
       // place : elle reste affichée sous le mail avec son résultat.
       const traitees = actions.filter(x => x.statut === 'termine' && x.action !== 'annoter' && demandes.has(x.id))
       const items = (c.mailsSynthese?.items || []).filter(m => !traitees.some(x =>
-        x.mailId === m.id || (x.messageId && x.messageId === m.messageId && x.boite === m.boite)))
+        memeMail(x, m)))
       return { ...c, mailsActions: actions, mailsSynthese: { ...(c.mailsSynthese || {}), items } }
     })
     const introuvables = [...demandes.keys()].length - terminees - echecs

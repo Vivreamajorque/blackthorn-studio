@@ -107,7 +107,7 @@ const MESSAGERIES = [['toutes', 'Toutes'], ['gmail', 'Gmail'], ['proton', 'Proto
 
 function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   const synthese = crm.mailsSynthese || {}
-  const items = tableau(synthese.items)
+  const tousItems = tableau(synthese.items)
   // Actions demandées par Amely : le QG n'a pas d'accès direct Gmail/Proton/LiveMentor,
   // la demande attend dans crm.mailsActions, Muse la lit
   // (mails_actions_lire), l'exécute dans la boîte à ses passages
@@ -120,9 +120,26 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
   // mail. Une annotation ne bloque pas les autres boutons, et on peut en
   // mettre plusieurs sur le même mail.
   const actions = tableau(crm.mailsActions)
-  const memeMail = (a, m) => a.mailId === m.id
-    || (a.messageId && a.messageId === m.messageId && a.boite === m.boite)
+  // Même règle d'identité que le serveur (server/crm.cjs) : id interne,
+  // sinon boîte + messageId quand les deux existent (deux messageId
+  // différents = deux mails), sinon boîte + expéditeur + objet normalisés.
+  // Sans ça, un mail Proton/LiveMentor sans messageId redéposé perdait le
+  // lien avec le clic d'Amely et réapparaissait comme nouveau.
+  const normMail = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/["'«»]/g, '').replace(/\s+/g, ' ').trim()
+  const memeMail = (a, m) => {
+    if (!a || !m) return false
+    if (a.mailId && a.mailId === m.id) return true
+    if ((a.boite || 'gmail') !== (m.boite || 'gmail')) return false
+    if (a.messageId && m.messageId) return a.messageId === m.messageId
+    return !!normMail(m.sujet) && normMail(a.sujet) === normMail(m.sujet) && normMail(a.de) === normMail(m.de)
+  }
   const demandePour = m => actions.find(a => a.statut === 'en_attente' && a.action !== 'annoter' && memeMail(a, m))
+  // 12 déc. 2026 : un mail déjà cliqué (Supprimer, C'est traité, Se
+  // désabonner) sort des catégories et du compteur. Il ne reste visible
+  // qu'en bas, « En attente d'exécution », avec Annuler. Terminé : disparu.
+  const items = tousItems.filter(m => !demandePour(m)
+    && !actions.some(a => a.statut === 'termine' && a.action !== 'annoter' && memeMail(a, m)))
+  const enAttente = actions.filter(a => a.statut === 'en_attente' && a.action !== 'annoter')
   const annotationsPour = m => actions.filter(a => a.action === 'annoter' && memeMail(a, m)).slice(-3)
   const ATTENTE = {
     supprimer: '⏳ En attente de suppression par Muse',
@@ -172,12 +189,13 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
     ? <><p className="mat-repartition">{CATEGORIES_MAIL.map(([cle, label, icone]) =>
         <span key={cle}>{icone} <strong>{items.filter(m => categorieMail(m) === cle).length}</strong> {label.toLowerCase()}</span>)}</p>
       <p className="mat-repartition mat-repartition-boites">{MESSAGERIES.slice(1).map(([cle, label]) =>
-        <span key={cle}>{label} <strong>{parBoite(cle)}</strong></span>)}</p></>
+        <span key={cle}>{label} <strong>{parBoite(cle)}</strong></span>)}</p>
+      {enAttente.length > 0 && <p className="mat-repartition"><span>⏳ <strong>{enAttente.length}</strong> en attente d’exécution par Muse</span></p>}</>
     : <p className="mat-repartition"><span>Pas encore de synthèse déposée par Muse.</span></p>
   if (!fiche) return <CarteChiffre icone="💌" titre="Tes mails et tes messageries" sousTitre={quand}
     nombre={synthese.majLe ? items.length : '—'} detail={repartition} onOuvrir={onOuvrir} />
   return <Fiche icone="💌" titre="Tes mails et tes messageries" sousTitre={quand} onRetour={onRetour}>
-    {!items.length
+    {!items.length && !enAttente.length
       ? <p className="mat-vide">{synthese.majLe
           ? 'Rien à traiter, tout est calme.'
           : 'Gmail, Proton et LiveMentor ne sont pas branchés directement au QG : Muse les lit de son côté et dépose ici le tri, daté. Demande-lui « fais le tri de mes mails et messageries » et les chiffres apparaîtront ici.'}</p>
@@ -265,6 +283,19 @@ function Mails({ crm, saveCrm, canSave, fiche, onOuvrir, onRetour }) {
             })}</ul>
           </div>
         })}
+        {enAttente.length > 0 && <div className="mat-groupe">
+          <h3>⏳ En attente d’exécution par Muse <span className="mat-nb">{enAttente.length}</span></h3>
+          <ul className="mat-liste">{enAttente.map(a => <li key={a.id} className="mat-mail-attente">
+            <span className={'mat-boite ' + a.boite}>{a.boite === 'proton' ? 'Proton' : a.boite === 'livementor' ? '🎓 LiveMentor' : 'Gmail'}</span>
+            <span className="mat-texte"><strong>{a.sujet}</strong>
+              {a.de && <small>{a.de}</small>}
+              <small className="mat-attente">{a.action === 'archiver' && a.boite === 'livementor' ? ATTENTE.archiverLivementor : ATTENTE[a.action] || ATTENTE.supprimer}
+                {' '}<button type="button" className="mat-annuler" disabled={!canSave}
+                  title="Revenir en arrière : Muse n’exécutera pas cette demande"
+                  onClick={() => annuler({ id: a.mailId || a.id }, a)}>↩️ Annuler</button></small>
+            </span>
+          </li>)}</ul>
+        </div>}
         </>}
   </Fiche>
 }
