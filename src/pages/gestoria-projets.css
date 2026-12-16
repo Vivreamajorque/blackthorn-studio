@@ -1,0 +1,60 @@
+/* Projets / labo : même DA que les cartes du QG (vert d'eau, blanc,
+   coins ronds), lisible d'un coup d'œil et en une colonne sur mobile. */
+.labo { color: #103c42; display: grid; gap: 14px; align-content: start; }
+.labo-note { margin: 0; font-size: .88rem; color: #44646a; max-width: 70ch; line-height: 1.45; }
+.labo-groupe { display: grid; gap: 10px; align-content: start; }
+.labo-groupe > h2 { margin: 8px 0 0; font-size: 1.15rem; }
+.labo-cliente { display: grid; gap: 10px; }
+.labo-cliente > h3 { margin: 6px 0 0; font-size: .95rem; color: #2e7d72; }
+.labo-vide { margin: 0; padding: 20px; text-align: center; background: #fff; border: 1px solid #e3ecea; border-radius: 18px; color: #44646a; }
+
+.labo-carte { background: #fff; border: 1px solid #ddefea; border-top: 4px solid #9fd3c7; border-radius: 18px; overflow: hidden; }
+.labo-carte.labo-en_test { border-top-color: #2e7d72; }
+.labo-carte.labo-termine { border-top-color: #c9dcd8; }
+.labo-tete { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.labo-tete:hover:not(:disabled) { background: #f2f7f6; }
+.labo-tete-texte { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.labo-tete-texte strong { font-size: 1.02rem; overflow-wrap: anywhere; }
+.labo-tete-texte span { font-size: .86rem; color: #44646a; overflow-wrap: anywhere; }
+.labo-etat { flex: 0 0 auto; font-size: .8rem; font-weight: 700; padding: 4px 11px; border-radius: 999px; background: #ddefea; color: #103c42; white-space: nowrap; }
+.labo-en_test .labo-etat { background: #2e7d72; color: #fff; }
+.labo-termine .labo-etat { background: #eef3f2; color: #44646a; }
+.labo-chevron { flex: 0 0 auto; color: #2e7d72; }
+
+.labo-corps { display: grid; gap: 12px; padding: 2px 16px 16px; border-top: 1px solid #e3ecea; }
+.labo-champ h4 { margin: 0 0 3px; font-size: .85rem; font-weight: 700; color: #2e7d72; }
+.labo-texte { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.labo-pas-encore { margin: 0; font-size: .92rem; color: #6b858c; }
+.labo-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.labo-preuves { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.labo-preuves li { background: #f2f7f6; border-radius: 12px; padding: 8px 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.labo-preuves li span { font-weight: 700; color: #2e7d72; margin-right: 8px; white-space: nowrap; }
+
+/* Blocage d'un deuxième test : expliqué, jamais en rouge. */
+.labo-blocage { margin: 0; background: #fff4dc; border-radius: 12px; padding: 10px 12px; line-height: 1.45; font-size: .94rem; }
+
+.labo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 10px; }
+.labo-etat-choix { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; font-weight: 650; color: #44646a; }
+.labo-etat-choix select { border: 1px solid #c9dcd8; border-radius: 999px; padding: 7px 11px; font: inherit; background: #fff; color: #103c42; }
+.labo button { font: inherit; cursor: pointer; }
+.labo .labo-ghost, .labo .labo-ghost:hover:not(:disabled) { border: 1px solid #c9dcd8; background: #fff; color: #103c42; border-radius: 999px; padding: 8px 15px; }
+.labo .mgc-primary { border-radius: 999px; padding: 9px 17px; font-weight: 700; }
+
+.labo-nouvelle { background: #f2f7f6; border: 1px solid #ddefea; border-radius: 18px; padding: 16px 18px; display: grid; gap: 10px; }
+.labo-nouvelle h3 { margin: 0; }
+.labo-edition { padding-top: 12px; }
+.labo-label { font-size: .8rem; font-weight: 650; color: #3c4f48; }
+.labo-preuves-edition { display: grid; gap: 8px; justify-items: start; }
+.labo-preuve-ligne { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; align-items: center; }
+.labo-preuve-ligne input[type="date"] { flex: 0 1 170px; min-width: 0; }
+.labo-preuve-ligne input:not([type="date"]) { flex: 1 1 180px; min-width: 0; }
+.labo-preuve-ligne input { border: 1px solid #c9dcd8; border-radius: 12px; padding: 8px 10px; font: inherit; }
+.labo-preuve-ligne button { border: 1px solid #c9dcd8; background: #fff; color: #44646a; border-radius: 999px; padding: 7px 13px; }
+
+@media (max-width: 640px) {
+  .labo-tete { padding: 12px 13px; gap: 8px; }
+  .labo-corps { padding-inline: 13px; }
+  .labo-nouvelle { padding: 14px; }
+  .labo-deux { grid-template-columns: minmax(0, 1fr); }
+}

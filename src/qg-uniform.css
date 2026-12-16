@@ -81,7 +81,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .mg-shell, .mg-shell > *, .mat, .lm { min-width: 0; max-width: 100%; }
 .mg-shell img, .mg-shell svg, .mg-shell video, .mg-shell canvas { max-width: 100%; }
 @media (max-width: 999px) {
-  .mg-main-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .mg-main-nav { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .mg-main-nav > button { overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 400px) {
@@ -141,8 +141,8 @@ img, svg, video, canvas, iframe { max-width: 100%; }
   /* Coquille : une seule marge basse, la barre d'onglets est fixe. */
   .mg-shell { width: calc(100% - 20px); padding: 10px 0 18px; }
   .app-header { position: sticky; top: 0; z-index: 45; }
-  /* Barre du bas : 7 onglets bornés, libellés courts et lisibles. */
-  .mg-main-nav { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+  /* Barre du bas : 8 onglets bornés (7 sections + Plus), libellés courts et lisibles. */
+  .mg-main-nav { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
   .mg-main-nav > button { min-width: 0; overflow: hidden; text-overflow: ellipsis;
     font-size: .64rem !important; letter-spacing: -.01em; padding-inline: 1px !important; }
   .mg-main-nav > .mg-nav-accueil { font-size: 0 !important; }
@@ -449,6 +449,10 @@ img, svg, video, canvas, iframe { max-width: 100%; }
 
   /* --- Navigation basse + sous-onglets --- */
   .mg-main-nav > button { font-size: .58rem !important; }
+  /* 8 onglets depuis Projets : « Développer » ne tient plus en entier
+     à 360 ni 390 px, libellé court comme Journée et Insta. */
+  .mg-main-nav > .mg-nav-prospection { font-size: 0 !important; }
+  .mg-main-nav > .mg-nav-prospection::after { content: 'Dévelop.'; font-size: .58rem; }
   .mg-main-nav > button svg { width: 20px; height: 20px; }
   .mg-subtabs { margin-inline: 0 !important; padding-inline: 2px; }
   .app-header { gap: 8px; }

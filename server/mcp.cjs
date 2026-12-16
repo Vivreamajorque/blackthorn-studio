@@ -2,7 +2,7 @@
 const { createHmac, createHash, randomBytes, timingSafeEqual } = require('crypto')
 const { appOrigin } = require('./session.cjs')
 const { readVersionedBlob } = require('./private-blob.cjs')
-const { readCrm, writeCrm, memeMail, mailsPropres } = require('./crm.cjs')
+const { readCrm, writeCrm, memeMail, mailsPropres, cleanLaboCarte, labId, LABO_ETATS } = require('./crm.cjs')
 const { defaultRegime, computeInvoice, nextReference, buildEntry, REGIMES } = require('./invoice.cjs')
 
 const WORKSPACE_PATH = 'mi-gestoria/personal/v1/workspace.json'
@@ -319,6 +319,28 @@ const TOOLS = [
       id: text, statut: { type: 'string', enum: ['termine', 'echec'] }, resultat: text,
     }, ['id', 'statut']) },
   }, ['actions']), false),
+  tool('labo_lire', 'Projets / Labo : lire les cartes de projets testés en petit, celles d’Amely et celles de ses clientes (rêve, spécialiste et son angle, hypothèse, analyse, plus petit test, réussi si, coût en temps et en argent, date ou moment de décision, preuves datées, verdict), plus la liste des clientes avec seulement leur id et leur nom, pour rattacher une carte. Privé : le Labo n’est jamais visible dans l’espace d’une cliente. Le QG n’a pas d’IA intégrée et ne génère rien : le spécialiste est défini dans la carte, et c’est Muse qui produit l’analyse sous cet angle, de son côté, puis l’écrit avec labo_ecrire. Aucune clé API, aucun service payant. Lecture seule.', object({})),
+  tool('labo_ecrire', 'Projets / Labo : créer ou mettre à jour UNE carte de projet testé en petit. Par id si la carte existe : seuls les champs fournis changent, les autres sont conservés (une chaîne vide efface le champ ; preuves fournies remplacent la liste entière, donc relis la carte avec labo_lire avant d’ajouter une preuve). Sans id : création. Avec un id inconnu mais valide (préfixe lab, ex. lab_patisserie_cannette) : la carte est créée avec cet id, donc un semis peut être rejoué sans créer de doublon. Le QG n’a pas d’IA intégrée et ne génère rien : le spécialiste et son angle sont définis dans la carte, et c’est Muse qui produit l’analyse sous cet angle, de son côté, puis l’écrit ici dans le champ analyse. Aucune clé API, aucun service payant. Privé : jamais visible d’une cliente. La cliente est optionnelle (clientId donné par labo_lire, ou seulement proprietaireNom) et une carte n’est jamais supprimée si sa cliente disparaît. N’invente ni preuve, ni coût, ni date de décision : dateDecision seulement si une vraie date est connue, sinon decisionQuand en texte libre. Renvoie la carte enregistrée.', object({
+    id: { type: 'string', description: 'Id de la carte, préfixe lab (ex. lab_patisserie_cannette). Absent = création avec un id généré.' },
+    proprietaireType: { type: 'string', enum: ['amely', 'cliente'] },
+    clientId: { type: 'string', description: 'Id de la cliente donné par labo_lire, ou vide. Ignoré si proprietaireType = amely.' },
+    proprietaireNom: { type: 'string', description: 'Nom à afficher en secours, ex. « Vanessa », surtout si clientId est vide.' },
+    titre: text, reve: { type: 'string', description: 'Le rêve ou l’envie de départ, dans les mots de la personne.' },
+    etat: { type: 'string', enum: ['idee', 'en_test', 'termine'] },
+    specialiste: { type: 'string', description: 'Qui est le spécialiste défini pour ce projet (ex. « pâtissière qui a vendu en épicerie fine »). Ce n’est pas une IA du QG.' },
+    specialisteAngle: { type: 'string', description: 'Son angle : ce qu’il regarde, ce qu’il refuse, la question qu’il pose en premier.' },
+    hypothese: text,
+    analyse: { type: 'string', description: 'L’analyse produite par Muse sous l’angle du spécialiste, texte long (12 000 caractères maximum).' },
+    plusPetitTest: { type: 'string', description: 'Le plus petit test réel qui peut trancher, pas le projet entier.' },
+    reussiSi: { type: 'string', description: 'À quoi on saura que le test a réussi, décidé avant de tester.' },
+    coutTemps: { type: 'string', description: 'Texte libre, ex. « deux après-midis ».' },
+    coutArgent: { type: 'string', description: 'Texte libre ; seulement un coût réellement estimé ou constaté, jamais inventé.' },
+    dateDecision: { type: 'string', description: 'AAAA-MM-JJ, ou vide si la date n’est pas connue.' },
+    decisionQuand: { type: 'string', description: 'Moment de décision en texte libre quand il n’y a pas de date, ex. « au retour du restaurateur en mars 2027 ».' },
+    preuves: { type: 'array', maxItems: 40, description: 'Liste complète des preuves datées : elle remplace l’ancienne. Une preuve est un fait constaté, jamais une impression.', items: object({ date: { type: 'string', description: 'AAAA-MM-JJ' }, texte: text }, ['texte']) },
+    verdict: text,
+    creeLe: { type: 'string', description: 'AAAA-MM-JJ, seulement à la création si elle est connue ; conservée ensuite.' },
+  }), false),
 ]
 
 const nowParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T')
@@ -1001,6 +1023,44 @@ async function callTool(name, args, blob) {
     const { data: crm } = await readCrm(blob)
     return { opportunites: crm.prospects.slice(0, 150).map(p => ({ nom: p.nom, entreprise: p.entreprise, lien: p.lien, plateforme: p.plateforme || p.source,
       besoin: p.besoin.slice(0, 200), statut: p.statut, decision: p.decision || (p.origine === 'agent' ? 'a_trier' : ''), raison_du_refus: p.raison, trouve_le: p.trouveLe })) }
+  }
+  if (name === 'labo_lire') {
+    const { data: crm } = await readCrm(blob)
+    // Seulement id et nom pour rattacher une carte : aucun montant, aucune fiche.
+    return { labo: crm.labo || [], clientes: crm.clients.map(c => ({ id: c.id, nom: c.nom })) }
+  }
+  if (name === 'labo_ecrire') {
+    if (args.id && !labId(args.id)) throw fail('Id de carte invalide : préfixe lab, lettres, chiffres, _ et - seulement (ex. lab_patisserie_cannette).')
+    if (args.proprietaireType !== undefined && !['amely', 'cliente'].includes(args.proprietaireType)) throw fail('proprietaireType : amely ou cliente.')
+    if (args.etat !== undefined && !LABO_ETATS.includes(args.etat)) throw fail('etat : idee, en_test ou termine.')
+    if (args.dateDecision && !/^\d{4}-\d{2}-\d{2}$/.test(args.dateDecision)) throw fail('dateDecision invalide (AAAA-MM-JJ, ou vide et decisionQuand en texte libre).')
+    if (args.preuves !== undefined && !Array.isArray(args.preuves)) throw fail('preuves : liste de { date, texte }.')
+    if ((args.preuves || []).some(p => p && p.date && !/^\d{4}-\d{2}-\d{2}$/.test(p.date))) throw fail('Date de preuve invalide (AAAA-MM-JJ).')
+    const CHAMPS = ['proprietaireType', 'clientId', 'proprietaireNom', 'titre', 'reve', 'etat', 'specialiste', 'specialisteAngle',
+      'hypothese', 'analyse', 'plusPetitTest', 'reussiSi', 'coutTemps', 'coutArgent', 'dateDecision', 'decisionQuand', 'preuves', 'verdict']
+    const patch = Object.fromEntries(CHAMPS.filter(k => args[k] !== undefined).map(k => [k, args[k]]))
+    let carte
+    await updateCrm(blob, c => {
+      const labo = c.labo || []
+      const avant = args.id ? labo.find(x => x.id === args.id) : null
+      if (!avant && !String(args.titre || '').trim()) throw fail('Une nouvelle carte Labo a besoin d’un titre.')
+      if (!avant && labo.length >= 60) throw fail('Le Labo est plein (60 cartes) : termine ou retire une carte avant d’en ajouter une.')
+      const type = patch.proprietaireType || avant?.proprietaireType || 'amely'
+      // Un clientId donné doit être une vraie cliente (une faute de frappe ne
+      // crée pas une carte orpheline). Une cliente qui disparaît PLUS TARD ne
+      // supprime jamais la carte : cleanLabo ne filtre pas sur les clientes.
+      const cliente = type === 'cliente' && patch.clientId ? c.clients.find(x => x.id === patch.clientId) : null
+      if (type === 'cliente' && patch.clientId && !cliente)
+        throw fail('Cliente introuvable : ' + patch.clientId + '. Appelle labo_lire pour avoir les id, ou laisse clientId vide avec proprietaireNom.')
+      // Le nom de secours suit la cliente choisie, pour rester juste si elle disparaît un jour.
+      if (cliente && patch.proprietaireNom === undefined) patch.proprietaireNom = cliente.nom
+      // Fusion champ par champ, puis la même validation que cleanCrm : une
+      // écriture MCP ne peut pas déposer ce que la lecture jetterait.
+      carte = cleanLaboCarte({ ...(avant || {}), ...patch, id: avant?.id || args.id || undefined,
+        creeLe: avant?.creeLe || args.creeLe || today(), majLe: nowParis() })
+      return { ...c, labo: avant ? labo.map(x => x.id === avant.id ? carte : x) : [...labo, carte] }
+    })
+    return carte
   }
   throw fail('Outil inconnu.')
 }

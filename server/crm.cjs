@@ -138,6 +138,50 @@ function cleanProspect(p) {
   }
 }
 
+// Projets / Labo : les projets testés en petit, ceux d'Amely et ceux de ses
+// clientes. Privé : jamais dans l'espace d'une cliente (api/gestoria-espace.js
+// ne renvoie que des champs choisis un par un, labo n'y figure pas).
+// La cliente est optionnelle, et une carte n'est JAMAIS supprimée parce que
+// sa cliente a disparu du CRM (contrairement aux projets, devis et
+// échéances) : proprietaireNom garde alors le nom à afficher.
+// Le QG n'a pas d'IA intégrée : le spécialiste et son angle sont définis dans
+// la carte, et c'est Muse qui produit l'analyse sous cet angle, de son côté,
+// puis l'écrit ici via l'outil MCP labo_ecrire. Aucune clé API, aucun service payant.
+const LABO_ETATS = ['idee', 'en_test', 'termine']
+const labId = v => typeof v === 'string' && /^lab[\w-]{1,61}$/.test(v) ? v : null
+function cleanLaboCarte(x) {
+  x = x && typeof x === 'object' ? x : {}
+  const proprietaireType = oneOf(x.proprietaireType, ['amely', 'cliente'], 'amely')
+  return {
+    id: labId(x.id) || newId('lab'),
+    proprietaireType,
+    // Une carte d'Amely ne porte pas de cliente ; une carte cliente peut
+    // n'avoir que proprietaireNom (cliente pas encore au CRM, ou disparue).
+    clientId: proprietaireType === 'cliente' ? id(x.clientId) || '' : '',
+    proprietaireNom: str(x.proprietaireNom, 120),
+    titre: str(x.titre, 200), reve: str(x.reve, 2000),
+    etat: oneOf(x.etat, LABO_ETATS, 'idee'),
+    specialiste: str(x.specialiste, 300), specialisteAngle: str(x.specialisteAngle, 1000),
+    hypothese: str(x.hypothese, 2000), analyse: str(x.analyse, 12000),
+    plusPetitTest: str(x.plusPetitTest, 2000), reussiSi: str(x.reussiSi, 1000),
+    coutTemps: str(x.coutTemps, 300), coutArgent: str(x.coutArgent, 300),
+    dateDecision: date(x.dateDecision), decisionQuand: str(x.decisionQuand, 300),
+    preuves: (Array.isArray(x.preuves) ? x.preuves : []).filter(p => p && str(p.texte).trim()).slice(0, 40)
+      .map(p => ({ date: date(p.date), texte: str(p.texte, 1000) })),
+    verdict: str(x.verdict, 2000),
+    creeLe: str(x.creeLe, 25) || new Date().toISOString().slice(0, 10), majLe: str(x.majLe, 25),
+  }
+}
+function cleanLabo(list) {
+  const out = []
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || typeof x !== 'object') continue
+    const carte = cleanLaboCarte(x)
+    if (!out.some(c => c.id === carte.id)) out.push(carte)
+  }
+  return out.slice(0, 60)
+}
+
 // Messages pro relevés dans les boîtes mail (LiveMentor, Malt, clients) : un aperçu, jamais le contenu complet.
 const MSG_SOURCES = ['livementor', 'malt', 'client', 'autre']
 function cleanMessages(m) {
@@ -408,6 +452,8 @@ function cleanCrm(data) {
   return {
     version: 1, emetteur, objectifs, clients, projets, liens, factures, devis, echeances, journal, canaux: cleanCanaux(d.canaux), agenda, organisation: cleanOrganisation(d.organisation), livementor: cleanLivementor(d.livementor), messages: cleanMessages(d.messages), taches: cleanTaches(d.taches), alfred: cleanAlfred(d.alfred), agents: cleanAgents(d.agents), propositions: cleanPropositions(d.propositions, projetIds), mailsSynthese, mailsActions,
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
+    // Pas de filtre sur les clientes existantes, exprès : voir cleanLabo.
+    labo: cleanLabo(d.labo),
   }
 }
 
@@ -449,4 +495,4 @@ async function writeCrm(blob, data, revision) {
   return saved.etag
 }
 
-module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres }
+module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS }

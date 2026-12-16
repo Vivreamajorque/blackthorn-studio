@@ -105,7 +105,7 @@ body { background: var(--qg-ecume); color: var(--qg-mer); font-family: 'Bricolag
   .app-header button { padding: 6px 12px; font-size: .85rem; }
   .mg-shell { width: calc(100% - 24px); }
   .mg-shell > .mg-toolbar { background: transparent !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 8px; border: 0 !important; }
-  .mg-main-nav { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; display: grid !important; grid-template-columns: repeat(7, 1fr); gap: 0 !important;
+  .mg-main-nav { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 0 !important;
     background: #fff; border-top: 1px solid var(--qg-sable); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(16, 60, 66, .08); }
   .mg-main-nav > button { display: flex !important; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px !important; font-size: .68rem !important; font-weight: 600; border: 0 !important; background: none !important; border-radius: 12px !important; min-width: 0; white-space: nowrap; color: var(--qg-muted) !important; }
   .mg-main-nav > button svg { width: 22px; height: 22px; stroke: currentColor !important; }

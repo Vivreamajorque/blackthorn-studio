@@ -16,6 +16,7 @@ import { useGestoriaWorkspace } from '../lib/gestoria-workspace'
 import { useCrm } from '../lib/gestoria-crm'
 import GestoriaClients from './GestoriaClients'
 import GestoriaProspection from './GestoriaProspection'
+import GestoriaProjets from './GestoriaProjets'
 import GestoriaPilotage from './GestoriaPilotage'
 import GestoriaAgenda from './GestoriaAgenda'
 import GestoriaAccueil from './GestoriaAccueil'
@@ -32,6 +33,7 @@ const NAV = [
   ['accueil', 'Ma journée', 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z', ['accueil']],
   ['clients', 'Clients', 'M8 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M16 3.5a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6', ['clients', 'livementor']],
   ['prospection', 'Développer', 'M3 17l6-6 4 4 8-8M15 7h6v6', ['prospection']],
+  ['projets', 'Projets', 'M10 3h4 M11 3v5l-4.6 8.6A2 2 0 0 0 8.2 20h7.6a2 2 0 0 0 1.8-3.4L13 8V3 M8.5 15h7', ['projets']],
   ['overview', 'Compta', 'M4 4h16v16H4zM4 9h16M9 9v11m4-7h4m-4 3h4', ['overview', 'finance', 'payments', 'tasks', 'pilotage', 'archives']],
   ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes']],
   ['agenda', 'Agenda', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', ['agenda']],
@@ -384,9 +386,9 @@ export default function MiGestoria() {
       <p>{saveFeedback.text}</p>
       {saveFeedback.error && <button disabled={saving} onClick={reload}>Recharger le dossier</button>}
     </div>}
-    {['clients', 'prospection', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'loading' && <p role="status">Chargement des fiches clients…</p>}
-    {['clients', 'prospection', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'error' && <div role="alert"><p>Les fiches clients n’ont pas pu être chargées.</p><button onClick={crmState.reload}>Réessayer</button></div>}
-    {['clients', 'prospection', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.feedback && <div className="mg-save-feedback" role={crmState.feedback.error ? 'alert' : 'status'}><p>{crmState.feedback.text}</p></div>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'loading' && <p role="status">Chargement des fiches clients…</p>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'error' && <div role="alert"><p>Les fiches clients n’ont pas pu être chargées.</p><button onClick={crmState.reload}>Réessayer</button></div>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.feedback && <div className="mg-save-feedback" role={crmState.feedback.error ? 'alert' : 'status'}><p>{crmState.feedback.text}</p></div>}
     {tab === 'clients' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaClients key={(clientToOpen || 'liste') + (invoiceToOpen ? ':f' + JSON.stringify(invoiceToOpen) : '')} initialClient={clientToOpen} initialInvoice={invoiceToOpen} onInvoiceDone={() => setInvoiceToOpen(null)} crm={crmState.crm} entries={data.entries} saveCrm={crmState.save} saveWorkspace={save}
         canSave={canSave && !crmState.saving} saving={saving || crmState.saving}
@@ -405,6 +407,8 @@ export default function MiGestoria() {
     {tab === 'prospection' && crmState.loadState === 'ready' &&
       <GestoriaProspection crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving} saving={crmState.saving}
         onClient={id => { setClientToOpen(id); setTab('clients'); window.scrollTo(0, 0) }} />}
+    {tab === 'projets' && crmState.loadState === 'ready' &&
+      <GestoriaProjets crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving} saving={crmState.saving} />}
     {tab === 'portals' && loadState === 'ready' &&
       <GestoriaPortals capture={capture} year={year} dossier={current} canSave={canSave}
         onSave={savePortalCheck} onDiscard={discardCapture} />}
