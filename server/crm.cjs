@@ -148,6 +148,17 @@ function cleanProspect(p) {
 // la carte, et c'est Muse qui produit l'analyse sous cet angle, de son côté,
 // puis l'écrit ici via l'outil MCP labo_ecrire. Aucune clé API, aucun service payant.
 const LABO_ETATS = ['idee', 'en_test', 'termine']
+const LABO_PHASE_ETATS = ['a_faire', 'en_cours', 'fait', 'bloque']
+// Phases de test dans l'ordre : une seule en cours par projet (la première
+// gagne, les autres retombent à faire), pour voir clair d'un coup d'œil.
+function cleanLaboPhases(list) {
+  let enCours = false
+  return (Array.isArray(list) ? list : []).filter(x => x && str(x.titre).trim()).slice(0, 12).map(x => {
+    let etat = oneOf(x.etat, LABO_PHASE_ETATS, 'a_faire')
+    if (etat === 'en_cours') { if (enCours) etat = 'a_faire'; else enCours = true }
+    return { titre: str(x.titre, 160), etat, detail: str(x.detail, 300), preuve: str(x.preuve, 300) }
+  })
+}
 const labId = v => typeof v === 'string' && /^lab[\w-]{1,61}$/.test(v) ? v : null
 function cleanLaboCarte(x) {
   x = x && typeof x === 'object' ? x : {}
@@ -166,6 +177,7 @@ function cleanLaboCarte(x) {
     plusPetitTest: str(x.plusPetitTest, 2000), reussiSi: str(x.reussiSi, 1000),
     coutTemps: str(x.coutTemps, 300), coutArgent: str(x.coutArgent, 300),
     dateDecision: date(x.dateDecision), decisionQuand: str(x.decisionQuand, 300),
+    phases: cleanLaboPhases(x.phases),
     preuves: (Array.isArray(x.preuves) ? x.preuves : []).filter(p => p && str(p.texte).trim()).slice(0, 40)
       .map(p => ({ date: date(p.date), texte: str(p.texte, 1000) })),
     verdict: str(x.verdict, 2000),
@@ -495,4 +507,4 @@ async function writeCrm(blob, data, revision) {
   return saved.etag
 }
 
-module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS }
+module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS }

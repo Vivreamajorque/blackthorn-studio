@@ -31,6 +31,9 @@ const complete = {
   reussiSi: 'La moitié part sans qu’on ait à expliquer ce que c’est.',
   coutTemps: 'deux après-midis', coutArgent: 'les ingrédients et les canettes',
   dateDecision: '', decisionQuand: 'au retour du restaurateur en mars 2027',
+  phases: [{ titre: 'Analyse', etat: 'fait', detail: 'Viabilité regardée.', preuve: '' },
+    { titre: 'Papier sanitaire', etat: 'en_cours', detail: 'Opérateur à valider.', preuve: 'Réponse écrite reçue.' },
+    { titre: 'Test un week-end', etat: 'a_faire', detail: '', preuve: '' }],
   preuves: [{ date: '2026-12-16', texte: 'Accès à une cuisine de restaurant à Campos proposé.' },
     { date: '2027-03-05', texte: 'Premier essai de tenue.' }],
   verdict: '', creeLe: '2026-12-16', majLe: '2026-12-16T10:00',
@@ -85,6 +88,12 @@ test('Labo : valeurs invalides écartées, plafonds tenus, champs inconnus jeté
   assert.equal(crm.labo[1].titre, 'Premier')
   assert.equal(crm.labo[2].preuves.length, 40)
   assert.deepEqual(crm.labo[3].preuves, [])
+  const ph = cleanCrm({ labo: [{ id: 'lab_ph', titre: 'P', phases: [
+    { titre: 'A', etat: 'en_cours' }, { titre: 'B', etat: 'en_cours' }, { titre: '  ', etat: 'fait' },
+    { titre: 'C', etat: 'presque', detail: 'x'.repeat(500) }, 'rien'] }] }).labo[0].phases
+  assert.deepEqual(ph.map(x => [x.titre, x.etat]), [['A', 'en_cours'], ['B', 'a_faire'], ['C', 'a_faire']], 'une seule phase en cours')
+  assert.equal(ph[2].detail.length, 300)
+  assert.deepEqual(cleanCrm({ labo: [{ id: 'lab_x', titre: 'X' }] }).labo[0].phases, [])
   const plein = cleanCrm({ labo: Array.from({ length: 90 }, (_, i) => ({ id: 'lab_' + i, titre: 'Carte ' + i })) })
   assert.equal(plein.labo.length, 60)
 })
@@ -123,6 +132,10 @@ test('Labo MCP : lire sans montant, semis idempotent, fusion champ par champ', a
   assert.deepEqual(cleanCrm(JSON.parse(blob.store.get(CRM_PATH).body)).labo, lu.labo,
     'ce que le MCP écrit est exactement ce que la lecture garde')
 
+  const avecPhases = await mcp.callTool('labo_ecrire', { id: 'lab_patisserie_cannette', phases: complete.phases }, blob)
+  assert.deepEqual(avecPhases.phases, complete.phases)
+  assert.equal(avecPhases.reve, complete.reve, 'écrire les phases ne touche pas le reste')
+  await assert.rejects(mcp.callTool('labo_ecrire', { id: 'lab_patisserie_cannette', phases: [{ titre: 'X', etat: 'presque' }] }, blob), /phase/)
   await assert.rejects(mcp.callTool('labo_ecrire', { id: 'patisserie', titre: 'X' }, blob), /préfixe lab/)
   await assert.rejects(mcp.callTool('labo_ecrire', { titre: 'X', etat: 'presque' }, blob), /etat/)
   await assert.rejects(mcp.callTool('labo_ecrire', { titre: 'X', dateDecision: 'en mars' }, blob), /dateDecision/)

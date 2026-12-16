@@ -58,3 +58,18 @@
   .labo-nouvelle { padding: 14px; }
   .labo-deux { grid-template-columns: minmax(0, 1fr); }
 }
+
+.labo-avancement { font-weight: 650; color: #2e7d72 !important; }
+.labo-phases { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.labo-phase { display: flex; gap: 10px; align-items: center; background: #f2f7f6; border-radius: 12px; padding: 9px 11px; }
+.labo-phase-marque { flex: 0 0 auto; color: #2e7d72; font-weight: 700; }
+.labo-phase-texte { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.labo-phase-texte span { font-size: .88rem; color: #44646a; }
+.labo-phase select { flex: 0 0 auto; border: 1px solid #c9dcd8; border-radius: 999px; padding: 6px 9px; font: inherit; font-size: .88rem; background: #fff; color: #103c42; }
+.labo-phase-en_cours { background: #ddefea; outline: 1px solid #9fd3c7; }
+.labo-phase-fait { opacity: .72; }
+.labo-phase-fait strong { text-decoration: line-through; text-decoration-thickness: 1px; }
+.labo-phase-a_faire { opacity: .88; }
+.labo-phase-bloque { background: #fff4dc; }
+.labo-preuve-ligne select { border: 1px solid #c9dcd8; border-radius: 999px; padding: 7px 10px; font: inherit; background: #fff; }
+@media (max-width: 640px) { .labo-phase { align-items: flex-start; } .labo-phase select { max-width: 118px; } }

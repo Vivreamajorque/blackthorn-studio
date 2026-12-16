@@ -2,7 +2,7 @@
 const { createHmac, createHash, randomBytes, timingSafeEqual } = require('crypto')
 const { appOrigin } = require('./session.cjs')
 const { readVersionedBlob } = require('./private-blob.cjs')
-const { readCrm, writeCrm, memeMail, mailsPropres, cleanLaboCarte, labId, LABO_ETATS } = require('./crm.cjs')
+const { readCrm, writeCrm, memeMail, mailsPropres, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS } = require('./crm.cjs')
 const { defaultRegime, computeInvoice, nextReference, buildEntry, REGIMES } = require('./invoice.cjs')
 
 const WORKSPACE_PATH = 'mi-gestoria/personal/v1/workspace.json'
@@ -337,6 +337,7 @@ const TOOLS = [
     coutArgent: { type: 'string', description: 'Texte libre ; seulement un coût réellement estimé ou constaté, jamais inventé.' },
     dateDecision: { type: 'string', description: 'AAAA-MM-JJ, ou vide si la date n’est pas connue.' },
     decisionQuand: { type: 'string', description: 'Moment de décision en texte libre quand il n’y a pas de date, ex. « au retour du restaurateur en mars 2027 ».' },
+    phases: { type: 'array', maxItems: 12, description: 'Phases de test dans l’ordre : liste complète, elle remplace l’ancienne. Une seule en_cours par projet. Ne marque fait que ce qui est réellement fait.', items: object({ titre: text, etat: { type: 'string', enum: ['a_faire', 'en_cours', 'fait', 'bloque'] }, detail: { type: 'string', description: 'Une ligne maximum.' }, preuve: { type: 'string', description: 'Ce qui prouve que la phase est finie, si utile.' } }, ['titre']) },
     preuves: { type: 'array', maxItems: 40, description: 'Liste complète des preuves datées : elle remplace l’ancienne. Une preuve est un fait constaté, jamais une impression.', items: object({ date: { type: 'string', description: 'AAAA-MM-JJ' }, texte: text }, ['texte']) },
     verdict: text,
     creeLe: { type: 'string', description: 'AAAA-MM-JJ, seulement à la création si elle est connue ; conservée ensuite.' },
@@ -1035,9 +1036,11 @@ async function callTool(name, args, blob) {
     if (args.etat !== undefined && !LABO_ETATS.includes(args.etat)) throw fail('etat : idee, en_test ou termine.')
     if (args.dateDecision && !/^\d{4}-\d{2}-\d{2}$/.test(args.dateDecision)) throw fail('dateDecision invalide (AAAA-MM-JJ, ou vide et decisionQuand en texte libre).')
     if (args.preuves !== undefined && !Array.isArray(args.preuves)) throw fail('preuves : liste de { date, texte }.')
+    if (args.phases !== undefined && !Array.isArray(args.phases)) throw fail('phases : liste de { titre, etat, detail, preuve }.')
+    if ((args.phases || []).some(x => x && x.etat !== undefined && !LABO_PHASE_ETATS.includes(x.etat))) throw fail('etat de phase : a_faire, en_cours, fait ou bloque.')
     if ((args.preuves || []).some(p => p && p.date && !/^\d{4}-\d{2}-\d{2}$/.test(p.date))) throw fail('Date de preuve invalide (AAAA-MM-JJ).')
     const CHAMPS = ['proprietaireType', 'clientId', 'proprietaireNom', 'titre', 'reve', 'etat', 'specialiste', 'specialisteAngle',
-      'hypothese', 'analyse', 'plusPetitTest', 'reussiSi', 'coutTemps', 'coutArgent', 'dateDecision', 'decisionQuand', 'preuves', 'verdict']
+      'hypothese', 'analyse', 'plusPetitTest', 'reussiSi', 'coutTemps', 'coutArgent', 'dateDecision', 'decisionQuand', 'phases', 'preuves', 'verdict']
     const patch = Object.fromEntries(CHAMPS.filter(k => args[k] !== undefined).map(k => [k, args[k]]))
     let carte
     await updateCrm(blob, c => {

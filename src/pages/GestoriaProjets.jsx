@@ -7,6 +7,18 @@ import './gestoria-projets.css'
 const ETATS = [['idee', 'Idée'], ['en_test', 'En test'], ['termine', 'Terminé']]
 const etatLabel = etat => ETATS.find(([k]) => k === etat)?.[1] || 'Idée'
 const ordreEtat = { en_test: 0, idee: 1, termine: 2 }
+const PHASES = [['a_faire', 'À faire'], ['en_cours', 'En cours'], ['fait', 'Fait'], ['bloque', 'Bloqué']]
+// Où on en est, en une ligne : phase en cours, sinon la prochaine pas faite.
+function resumePhases(p) {
+  const ph = p.phases || []
+  if (!ph.length) return ''
+  const faits = ph.filter(x => x.etat === 'fait').length
+  const actuelle = ph.find(x => x.etat === 'en_cours') || ph.find(x => x.etat !== 'fait')
+  return faits + '/' + ph.length + (actuelle ? ' · ' + (actuelle.etat === 'en_cours' ? 'En cours : ' : 'Prochaine : ') + actuelle.titre : ' · toutes faites')
+}
+// Une seule phase en cours : en mettre une en cours remet l'autre à faire.
+const avecPhase = (phases, i, etat) => phases.map((x, j) =>
+  j === i ? { ...x, etat } : (etat === 'en_cours' && x.etat === 'en_cours' ? { ...x, etat: 'a_faire' } : x))
 
 // Une personne = Amely, ou une cliente précise. C'est cette clé qui
 // garantit un seul test vivant par personne.
@@ -18,7 +30,7 @@ const vide = () => ({
   id: '', proprietaireType: 'amely', clientId: '', proprietaireNom: 'Amely',
   titre: '', reve: '', etat: 'idee', specialiste: '', specialisteAngle: '',
   hypothese: '', analyse: '', plusPetitTest: '', reussiSi: '', coutTemps: '',
-  coutArgent: '', dateDecision: '', decisionQuand: '', preuves: [], verdict: '',
+  coutArgent: '', dateDecision: '', decisionQuand: '', phases: [], preuves: [], verdict: '',
   creeLe: '', majLe: '',
 })
 
@@ -72,10 +84,11 @@ const appliquerProprietaire = (p, choix, clients) => choix === 'amely'
       proprietaireNom: clients.find(c => c.id === choix)?.nom || p.proprietaireNom || '' }
 
 function EditionProjet({ projet, clients, labo, saving, onSave, onClose }) {
-  const [p, setP] = useState({ ...vide(), ...projet, preuves: (projet.preuves || []).map(x => ({ ...x })) })
+  const [p, setP] = useState({ ...vide(), ...projet, phases: (projet.phases || []).map(x => ({ ...x })), preuves: (projet.preuves || []).map(x => ({ ...x })) })
   const [blocage, setBlocage] = useState('')
   const f = k => ({ value: p[k] || '', onChange: e => setP({ ...p, [k]: e.target.value }) })
   const setPreuve = (i, k, v) => setP({ ...p, preuves: p.preuves.map((x, j) => j === i ? { ...x, [k]: v } : x) })
+  const setPhase = (i, k, v) => setP({ ...p, phases: k === 'etat' ? avecPhase(p.phases, i, v) : p.phases.map((x, j) => j === i ? { ...x, [k]: v } : x) })
 
   function enregistrer() {
     // Déplacer une carte en test vers une autre personne ne doit pas
@@ -85,7 +98,7 @@ function EditionProjet({ projet, clients, labo, saving, onSave, onClose }) {
       if (raison) { setBlocage(raison); return }
     }
     onSave({ ...p, titre: p.titre.trim(),
-      preuves: p.preuves.filter(x => x.date || x.texte?.trim()) })
+      phases: p.phases.filter(x => x.titre?.trim()), preuves: p.preuves.filter(x => x.date || x.texte?.trim()) })
   }
 
   return <div className="mgc-form labo-edition">
@@ -111,6 +124,19 @@ function EditionProjet({ projet, clients, labo, saving, onSave, onClose }) {
     <div className="mgc-cols">
       <label>Date de décision<input type="date" {...f('dateDecision')} /></label>
       <label>Ou quand, en mots<input placeholder="Au retour du restaurateur, en mars" {...f('decisionQuand')} /></label>
+    </div>
+    <div className="labo-preuves-edition">
+      <span className="labo-label">Les phases de test, dans l’ordre</span>
+      {p.phases.map((phase, i) => <div key={i} className="labo-preuve-ligne">
+        <input aria-label="Titre de la phase" value={phase.titre || ''} onChange={e => setPhase(i, 'titre', e.target.value)} />
+        <select aria-label="État de la phase" value={phase.etat || 'a_faire'} onChange={e => setPhase(i, 'etat', e.target.value)}>
+          {PHASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <input aria-label="Détail de la phase" placeholder="Une ligne" value={phase.detail || ''} onChange={e => setPhase(i, 'detail', e.target.value)} />
+        <button type="button" aria-label="Retirer cette phase" onClick={() => setP({ ...p, phases: p.phases.filter((_, j) => j !== i) })}>Retirer</button>
+      </div>)}
+      <button type="button" className="labo-ghost"
+        onClick={() => setP({ ...p, phases: [...p.phases, { titre: '', etat: 'a_faire', detail: '', preuve: '' }] })}>+ Une phase</button>
     </div>
     <div className="labo-preuves-edition">
       <span className="labo-label">Les preuves</span>
@@ -153,6 +179,7 @@ function CarteProjet({ projet, clients, labo, ouverte, onToggle, canSave, saving
       <span className="labo-tete-texte">
         <strong>{p.titre || 'Sans titre'}</strong>
         <span>{nomProprietaire(p, clients)} · {decisionCourte(p)}</span>
+        {resumePhases(p) && <span className="labo-avancement">{resumePhases(p)}</span>}
       </span>
       <span className="labo-etat">{etatLabel(p.etat)}</span>
       <span className="labo-chevron" aria-hidden="true">{ouverte ? '▴' : '▾'}</span>
@@ -171,6 +198,18 @@ function CarteProjet({ projet, clients, labo, ouverte, onToggle, canSave, saving
             <button type="button" className="labo-ghost" disabled={!canSave} onClick={() => setEdition(true)}>Modifier</button>
           </div>
           {blocage && <p className="labo-blocage" role="status">{blocage}</p>}
+          {(p.phases || []).length > 0 && <Champ titre="Les phases de test">
+            <ol className="labo-phases">{p.phases.map((phase, i) => <li key={i} className={'labo-phase labo-phase-' + (phase.etat || 'a_faire')}>
+              <span className="labo-phase-marque" aria-hidden="true">{phase.etat === 'fait' ? '✓' : phase.etat === 'en_cours' ? '●' : phase.etat === 'bloque' ? '◐' : '○'}</span>
+              <span className="labo-phase-texte"><strong>{phase.titre}</strong>
+                {phase.detail && <span>{phase.detail}</span>}
+                {phase.preuve && <span className="labo-phase-preuve">Fini quand : {phase.preuve}</span>}</span>
+              <select aria-label={'État : ' + phase.titre} value={phase.etat || 'a_faire'} disabled={!canSave}
+                onChange={e => onSave({ ...p, phases: avecPhase(p.phases, i, e.target.value) }, 'Phase enregistrée.')}>
+                {PHASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </li>)}</ol>
+          </Champ>}
           <Champ titre="Le rêve"><Texte valeur={p.reve} /></Champ>
           <Champ titre="Le spécialiste">
             {p.specialiste?.trim() || p.specialisteAngle?.trim()
