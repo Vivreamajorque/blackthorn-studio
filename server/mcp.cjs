@@ -224,6 +224,9 @@ const TOOLS = [
     source: text, valeur_ht: { type: 'number', minimum: 0 }, relance: text,
   }, ['nom']), false),
   tool('lister_prospects', 'Lister les opportunités et pistes de l’onglet Développer avec la décision d’Amely (interesse, refuse avec sa raison, plus_tard, ou à trier) : à lire avant de chercher, pour ne jamais reproposer une annonce et pour apprendre de ses refus.', object({})),
+  tool('supprimer_prospect', 'Supprimer définitivement une opportunité de l’onglet Développer, uniquement après le « oui » explicite d’Amely (par exemple un grand ménage des annonces périmées). Identifier la carte par son id (donné par lister_prospects) ou par le lien exact de l’annonce. Une seule carte par appel.', object({
+    id: text, lien: text, confirmation: { type: 'string', enum: ['supprimer'] },
+  }, ['confirmation']), false),
   tool('lister_devis', 'Lister les devis (brouillon, envoyé, signé, refusé), filtrables par client et statut, avec leur total HT.', object({
     client: text, statut: { type: 'string', enum: ['brouillon', 'envoye', 'signe', 'refuse', 'tous'] },
   })),
@@ -1022,8 +1025,21 @@ async function callTool(name, args, blob) {
   }
   if (name === 'lister_prospects') {
     const { data: crm } = await readCrm(blob)
-    return { opportunites: crm.prospects.slice(0, 150).map(p => ({ nom: p.nom, entreprise: p.entreprise, lien: p.lien, plateforme: p.plateforme || p.source,
+    return { opportunites: crm.prospects.slice(0, 150).map(p => ({ id: p.id, nom: p.nom, entreprise: p.entreprise, lien: p.lien, plateforme: p.plateforme || p.source,
       besoin: p.besoin.slice(0, 200), statut: p.statut, decision: p.decision || (p.origine === 'agent' ? 'a_trier' : ''), raison_du_refus: p.raison, trouve_le: p.trouveLe })) }
+  }
+  if (name === 'supprimer_prospect') {
+    if (args.confirmation !== 'supprimer') throw fail('Confirmation manquante.')
+    if (!args.id && !args.lien) throw fail('Précise l’id ou le lien du prospect à supprimer.')
+    let supprime = null
+    await updateCrm(blob, c => {
+      const cible = c.prospects.find(p => (args.id && p.id === args.id) || (args.lien && p.lien === args.lien))
+      if (!cible) return c
+      supprime = cible
+      return { ...c, prospects: c.prospects.filter(p => p.id !== cible.id) }
+    })
+    if (!supprime) throw fail('Prospect introuvable : rien supprimé.')
+    return { supprime: true, id: supprime.id, nom: supprime.nom, entreprise: supprime.entreprise, lien: supprime.lien }
   }
   if (name === 'labo_lire') {
     const { data: crm } = await readCrm(blob)

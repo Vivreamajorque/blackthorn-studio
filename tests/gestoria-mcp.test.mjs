@@ -88,6 +88,12 @@ test('facture dictée : préparation sans écriture, émission après confirmati
   assert.equal(op.origine, 'agent'); assert.equal(op.plateforme, 'codeur.com'); assert.equal(op.lien, annonce.lien); assert.equal(op.decision, '')
   const liste = await mcp.callTool('lister_prospects', {}, blob)
   assert.equal(liste.opportunites[0].decision, 'a_trier')
+  assert.ok(liste.opportunites[0].id, 'lister_prospects expose l’id pour supprimer_prospect')
+  await assert.rejects(mcp.callTool('supprimer_prospect', { id: liste.opportunites[0].id }, blob), /Confirmation/)
+  const del = await mcp.callTool('supprimer_prospect', { id: liste.opportunites[0].id, confirmation: 'supprimer' }, blob)
+  assert.equal(del.supprime, true); assert.equal(del.nom, 'Atelier Brun')
+  assert.equal(read(blob, CRM_PATH).prospects.length, 1)
+  await assert.rejects(mcp.callTool('supprimer_prospect', { lien: annonce.lien, confirmation: 'supprimer' }, blob), /introuvable/)
   await assert.rejects(mcp.callTool('preparer_facture', { client: 'Inconnu', lignes: [{ description: 'x', quantite: 1, prix_ht: 1 }] }, blob), /introuvable/)
 })
 
