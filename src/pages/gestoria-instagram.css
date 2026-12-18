@@ -68,3 +68,8 @@ main.mg-shell .ig-comptes button[aria-pressed="true"] { background: #A7DCCF !imp
 .ig-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: #3d5552; }
 .ig-nums b { color: #14201e; }
 .ig-steps { display: grid; gap: 6px; }
+.ig-stat-num { font-size: 20px; color: #103c42; }
+.ig-histo { overflow-x: auto; }
+.ig-histo table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.ig-histo th, .ig-histo td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #e3ece9; white-space: nowrap; }
+.ig-histo th:first-child, .ig-histo td:first-child { text-align: left; }

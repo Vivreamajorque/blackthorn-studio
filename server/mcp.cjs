@@ -2,7 +2,7 @@
 const { createHmac, createHash, randomBytes, timingSafeEqual } = require('crypto')
 const { appOrigin } = require('./session.cjs')
 const { readVersionedBlob } = require('./private-blob.cjs')
-const { readCrm, writeCrm, memeMail, mailsPropres, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS } = require('./crm.cjs')
+const { readCrm, writeCrm, memeMail, mailsPropres, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS, cleanReseauReleve, RESEAUX_COMPTES } = require('./crm.cjs')
 const { defaultRegime, computeInvoice, nextReference, buildEntry, REGIMES } = require('./invoice.cjs')
 
 const WORKSPACE_PATH = 'mi-gestoria/personal/v1/workspace.json'
@@ -345,6 +345,27 @@ const TOOLS = [
     verdict: text,
     creeLe: { type: 'string', description: 'AAAA-MM-JJ, seulement à la création si elle est connue ; conservée ensuite.' },
   }), false),
+  tool('reseaux_lire', 'Stats réseaux (Communication > Instagram > Stats réseaux) : relire les relevés de statistiques Instagram déjà déposés, compte par compte (rangetonbizz, amely_a_majorque), du plus récent au plus ancien. Lecture seule.', object({
+    compte: { type: 'string', enum: RESEAUX_COMPTES, description: 'Ne renvoyer que ce compte ; absent = les deux comptes.' },
+  })),
+  tool('reseaux_releve', 'Stats réseaux : déposer UN relevé de statistiques Instagram pour un compte (rangetonbizz ou amely_a_majorque), lu sur Instagram au moment du relevé. Un relevé par compte et par date : redéposer la même date remplace l’ancien. Les chiffres sont ceux affichés par Instagram pour la période (généralement les 30 derniers jours) ; un chiffre non disponible se laisse vide (null), jamais inventé ni mis à 0. Les meilleurs contenus portent leurs valeurs à vie à la date du relevé. Renvoie le relevé enregistré et l’historique du compte.', object({
+    compte: { type: 'string', enum: RESEAUX_COMPTES, description: 'Le compte Instagram relevé.' },
+    date: { type: 'string', description: 'AAAA-MM-JJ, date du relevé (aujourd’hui par défaut).' },
+    periode_debut: { type: 'string', description: 'AAAA-MM-JJ, début de la période couverte.' },
+    periode_fin: { type: 'string', description: 'AAAA-MM-JJ, fin de la période couverte.' },
+    abonnes: { type: 'number', description: 'Followers au jour du relevé.' },
+    vues: { type: 'number', description: 'Views sur la période.' },
+    spectateurs: { type: 'number', description: 'Viewers sur la période.' },
+    interactions: { type: 'number', description: 'Content interactions sur la période.' },
+    visites_profil: { type: 'number', description: 'Profile Visits sur la période.' },
+    clics_bio: { type: 'number', description: 'Bio link taps sur la période.' },
+    net_abonnes: { type: 'number', description: 'Net followers sur la période (gains moins pertes).' },
+    publies_posts: { type: 'number', description: 'Posts publiés sur la période.' },
+    publies_reels: { type: 'number', description: 'Reels publiés sur la période.' },
+    publies_stories: { type: 'number', description: 'Stories publiées sur la période.' },
+    meilleurs: { type: 'array', maxItems: 10, description: 'Meilleurs contenus de la période, valeurs à vie au jour du relevé.', items: object({ titre: text, lien: text, vues: { type: 'number' }, likes: { type: 'number' }, commentaires: { type: 'number' }, reposts: { type: 'number' } }, ['titre']) },
+    note: { type: 'string', description: 'Note libre sur le relevé (source, précisions), jamais un chiffre inventé.' },
+  }, ['compte']), false),
 ]
 
 const nowParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T')
@@ -1080,6 +1101,30 @@ async function callTool(name, args, blob) {
       return { ...c, labo: avant ? labo.map(x => x.id === avant.id ? carte : x) : [...labo, carte] }
     })
     return carte
+  }
+  if (name === 'reseaux_lire') {
+    const { data: crm } = await readCrm(blob)
+    const releves = (crm.reseaux || []).filter(r => !args.compte || r.compte === args.compte)
+    return { releves }
+  }
+  if (name === 'reseaux_releve') {
+    if (!RESEAUX_COMPTES.includes(args.compte)) throw fail('compte : rangetonbizz ou amely_a_majorque.')
+    if (!dateOk(args.date) || !dateOk(args.periode_debut) || !dateOk(args.periode_fin)) throw fail('Dates invalides (AAAA-MM-JJ).')
+    if (args.meilleurs !== undefined && !Array.isArray(args.meilleurs)) throw fail('meilleurs : liste de { titre, lien, vues, likes, commentaires, reposts }.')
+    const releve = cleanReseauReleve({
+      compte: args.compte, date: args.date || today(), periodeDebut: args.periode_debut || '', periodeFin: args.periode_fin || '',
+      abonnes: args.abonnes, vues: args.vues, spectateurs: args.spectateurs, interactions: args.interactions,
+      visitesProfil: args.visites_profil, clicsBio: args.clics_bio, netAbonnes: args.net_abonnes,
+      publies: { posts: args.publies_posts, reels: args.publies_reels, stories: args.publies_stories },
+      meilleurs: args.meilleurs || [], note: args.note || '', deposeLe: nowParis(),
+    })
+    let historique = 0
+    await updateCrm(blob, c => {
+      const autres = (c.reseaux || []).filter(r => !(r.compte === releve.compte && r.date === releve.date))
+      historique = autres.filter(r => r.compte === releve.compte).length + 1
+      return { ...c, reseaux: [releve, ...autres] }
+    })
+    return { enregistre: true, releve, releves_du_compte: historique }
   }
   throw fail('Outil inconnu.')
 }

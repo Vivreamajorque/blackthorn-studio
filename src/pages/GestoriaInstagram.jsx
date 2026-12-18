@@ -508,7 +508,63 @@ function Connexion({ compte }) {
   </section>
 }
 
-export default function GestoriaInstagram({ section = 'instagram' }) {
+// Stats réseaux : les relevés datés déposés par Muse (outil MCP reseaux_releve),
+// un par compte et par date, stockés dans le CRM (crm.reseaux). Lecture seule ici :
+// on suit l'évolution, relevé après relevé, sans mélanger les deux comptes.
+const COMPTE_CLE = { 'Amely à Majorque': 'amely_a_majorque', 'Range Ton Biz': 'rangetonbizz' }
+
+function StatsReseaux({ reseaux, compte, crmReady }) {
+  const cle = COMPTE_CLE[compte]
+  const liste = (Array.isArray(reseaux) ? reseaux : []).filter(r => r.compte === cle)
+  const dernier = liste[0] || null
+  const chiffres = r => [
+    ['Abonnés', r.abonnes], ['Vues', r.vues], ['Spectateurs', r.spectateurs], ['Interactions', r.interactions],
+    ['Visites du profil', r.visitesProfil], ['Clics sur le lien bio', r.clicsBio], ['Abonnés nets', r.netAbonnes],
+  ]
+  return <section className="mg-panel ig-wrap">
+    <p className="mg-section-label" style={{ margin: 0 }}>Stats réseaux · {compte}</p>
+    {!crmReady ? <p role="status" style={{ margin: 0 }}>Chargement des relevés…</p>
+      : !dernier ? <p style={{ margin: 0 }}>Aucun relevé déposé pour ce compte pour l’instant. Muse en dépose un à chaque point Instagram, et il apparaît ici, daté.</p>
+      : <>
+        <p className="ig-meta" style={{ margin: 0 }}>Relevé du {new Date(dernier.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+          {dernier.periodeDebut && dernier.periodeFin && <> · période du {new Date(dernier.periodeDebut + 'T12:00:00').toLocaleDateString('fr-FR')} au {new Date(dernier.periodeFin + 'T12:00:00').toLocaleDateString('fr-FR')}</>}</p>
+        <div className="ig-grid">
+          {chiffres(dernier).map(([label, v]) => <div key={label} className="ig-card"><div className="b">
+            <span className="ig-meta">{label}</span><strong className="ig-stat-num">{fmt(v)}</strong>
+          </div></div>)}
+          <div className="ig-card"><div className="b">
+            <span className="ig-meta">Publiés sur la période</span>
+            <strong className="ig-stat-num">{fmt(dernier.publies?.posts)} posts · {fmt(dernier.publies?.reels)} reels · {fmt(dernier.publies?.stories)} stories</strong>
+          </div></div>
+        </div>
+        {dernier.meilleurs?.length > 0 && <>
+          <h3 style={{ margin: 0 }}>Meilleurs contenus (valeurs à vie au jour du relevé)</h3>
+          <ul className="ig-list">
+            {dernier.meilleurs.map((m, i) => <li key={i}>
+              {m.lien ? <a href={m.lien} target="_blank" rel="noreferrer">{m.titre}</a> : m.titre}
+              {' — '}{fmt(m.vues)} vues · {fmt(m.likes)} likes · {fmt(m.commentaires)} commentaires{m.reposts !== null && m.reposts !== undefined ? ' · ' + fmt(m.reposts) + ' reposts' : ''}
+            </li>)}
+          </ul>
+        </>}
+        {dernier.note && <p className="ig-caption">{dernier.note}</p>}
+        {liste.length > 1 && <>
+          <h3 style={{ margin: 0 }}>Historique des relevés</h3>
+          <div className="ig-histo">
+            <table>
+              <thead><tr><th>Date</th><th>Abonnés</th><th>Vues</th><th>Spectateurs</th><th>Interactions</th><th>Visites profil</th><th>Clics bio</th></tr></thead>
+              <tbody>{liste.map(r => <tr key={r.id}>
+                <td>{new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR')}</td>
+                <td>{fmt(r.abonnes)}</td><td>{fmt(r.vues)}</td><td>{fmt(r.spectateurs)}</td>
+                <td>{fmt(r.interactions)}</td><td>{fmt(r.visitesProfil)}</td><td>{fmt(r.clicsBio)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </>}
+      </>}
+  </section>
+}
+
+export default function GestoriaInstagram({ section = 'instagram', reseaux, crmReady = true }) {
   const { st, load, save, saving, msg } = useInstagram()
   const [compte, setCompteState] = useState(readCompte)
   const setCompte = c => { setCompteState(c); try { localStorage.setItem(COMPTE_KEY, c) } catch { /* stockage indisponible */ } }
@@ -524,5 +580,6 @@ export default function GestoriaInstagram({ section = 'instagram' }) {
     {section === 'ig-resultats' && <Resultats {...props} />}
     {section === 'ig-bibliotheque' && <Bibliotheque key={compte} {...props} />}
     {section === 'ig-reperes' && <Reperes {...props} />}
+    {section === 'ig-stats' && <StatsReseaux reseaux={reseaux} compte={compte} crmReady={crmReady} />}
   </div>
 }

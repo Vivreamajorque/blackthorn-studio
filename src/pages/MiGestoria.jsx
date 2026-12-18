@@ -35,12 +35,12 @@ const NAV = [
   ['prospection', 'Développer', 'M3 17l6-6 4 4 8-8M15 7h6v6', ['prospection']],
   ['projets', 'Projets', 'M10 3h4 M11 3v5l-4.6 8.6A2 2 0 0 0 8.2 20h7.6a2 2 0 0 0 1.8-3.4L13 8V3 M8.5 15h7', ['projets']],
   ['overview', 'Compta', 'M4 4h16v16H4zM4 9h16M9 9v11m4-7h4m-4 3h4', ['overview', 'finance', 'payments', 'tasks', 'pilotage', 'archives']],
-  ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes']],
+  ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes', 'ig-stats']],
   ['agenda', 'Agenda', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', ['agenda']],
 ]
 const SUBTABS = {
   clients: [['clients', 'Clients'], ['livementor', 'LiveMentor']],
-  instagram: [['instagram', 'Aujourd’hui'], ['ig-resultats', 'Résultats'], ['ig-bibliotheque', 'Bibliothèque'], ['ig-reperes', 'Repères']],
+  instagram: [['instagram', 'Aujourd’hui'], ['ig-resultats', 'Résultats'], ['ig-bibliotheque', 'Bibliothèque'], ['ig-reperes', 'Repères'], ['ig-stats', 'Stats réseaux']],
   overview: [['overview', 'Vue d’ensemble'], ['finance', 'Factures & dépenses'], ['payments', 'À prévoir'], ['tasks', 'Déclarations'], ['pilotage', 'Chiffre d’affaires & objectif'], ['archives', 'Archives']],
 }
 const navOf = tab => NAV.find(n => n[3].includes(tab))
@@ -397,7 +397,7 @@ export default function MiGestoria() {
       <GestoriaAgenda crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={next => { if (next === 'finance') openDossier('independent', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}
     {tab === 'livementor' && crmState.loadState === 'ready' && <GestoriaLivementor crm={crmState.crm} openId={apprenantToOpen} />}
-    {['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes'].includes(tab) && <GestoriaInstagram section={tab} />}
+    {['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes', 'ig-stats'].includes(tab) && <GestoriaInstagram section={tab} reseaux={crmState.crm?.reseaux} crmReady={crmState.loadState === 'ready'} />}
     {tab === 'accueil' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaAccueil entries={data.entries} crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={(next, clientId, facturer) => { if (next === 'tasks') openDossier('independent', 'tasks', 'declarations', true); else if (next === 'finance') openDossier('independent', 'finance'); else if (next === 'livementor') { setApprenantToOpen(clientId || null); setTab('livementor') } else { setClientToOpen(next === 'clients' && clientId ? clientId : null); setInvoiceToOpen(next === 'clients' && clientId && facturer ? facturer : null); setTab(next) } window.scrollTo(0, 0) }} />}

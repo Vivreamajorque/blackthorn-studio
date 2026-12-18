@@ -194,6 +194,50 @@ function cleanLabo(list) {
   return out.slice(0, 60)
 }
 
+// Stats réseaux : relevés datés des statistiques Instagram, un par compte et
+// par date, déposés par Muse via l'outil MCP reseaux_releve et relus par
+// reseaux_lire. Affichés dans Communication > Instagram > Stats réseaux.
+// Privé : jamais dans l'espace d'une cliente. Les chiffres sont ceux lus sur
+// Instagram au moment du relevé ; un champ absent reste null (pas de donnée),
+// jamais 0 inventé.
+const RESEAUX_COMPTES = ['rangetonbizz', 'amely_a_majorque']
+const RESEAUX_LIBELLES = { rangetonbizz: 'Range Ton Biz', amely_a_majorque: 'Amely à Majorque' }
+const metrique = v => v === null || v === undefined || v === '' ? null
+  : Number.isFinite(Number(v)) ? Math.max(0, Math.min(1e9, Math.round(Number(v)))) : null
+function cleanReseauReleve(x) {
+  x = x && typeof x === 'object' ? x : {}
+  return {
+    id: id(x.id) || newId('res'),
+    compte: oneOf(x.compte, RESEAUX_COMPTES, RESEAUX_COMPTES[0]),
+    date: date(x.date),
+    periodeDebut: date(x.periodeDebut), periodeFin: date(x.periodeFin),
+    abonnes: metrique(x.abonnes), vues: metrique(x.vues), spectateurs: metrique(x.spectateurs),
+    interactions: metrique(x.interactions), visitesProfil: metrique(x.visitesProfil),
+    clicsBio: metrique(x.clicsBio), netAbonnes: metrique(x.netAbonnes),
+    publies: {
+      posts: metrique(x.publies && x.publies.posts), reels: metrique(x.publies && x.publies.reels),
+      stories: metrique(x.publies && x.publies.stories),
+    },
+    meilleurs: (Array.isArray(x.meilleurs) ? x.meilleurs : []).filter(m => m && str(m.titre).trim()).slice(0, 10)
+      .map(m => ({ titre: str(m.titre, 300), lien: url(m.lien), vues: metrique(m.vues), likes: metrique(m.likes),
+        commentaires: metrique(m.commentaires), reposts: metrique(m.reposts) })),
+    note: str(x.note, 2000),
+    deposeLe: str(x.deposeLe, 25),
+  }
+}
+function cleanReseaux(list) {
+  const out = []
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || typeof x !== 'object') continue
+    const releve = cleanReseauReleve(x)
+    if (!releve.date) continue
+    // Un seul relevé par compte et par date : un redépôt remplace l'ancien.
+    if (!out.some(r => r.compte === releve.compte && r.date === releve.date)) out.push(releve)
+  }
+  // Du plus récent au plus ancien, historique borné.
+  return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120)
+}
+
 // Messages pro relevés dans les boîtes mail (LiveMentor, Malt, clients) : un aperçu, jamais le contenu complet.
 const MSG_SOURCES = ['livementor', 'malt', 'client', 'autre']
 function cleanMessages(m) {
@@ -466,6 +510,7 @@ function cleanCrm(data) {
     prospects: (Array.isArray(d.prospects) ? d.prospects : []).slice(0, 600).map(cleanProspect),
     // Pas de filtre sur les clientes existantes, exprès : voir cleanLabo.
     labo: cleanLabo(d.labo),
+    reseaux: cleanReseaux(d.reseaux),
   }
 }
 
@@ -507,4 +552,4 @@ async function writeCrm(blob, data, revision) {
   return saved.etag
 }
 
-module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS }
+module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS, cleanReseaux, cleanReseauReleve, RESEAUX_COMPTES, RESEAUX_LIBELLES }
