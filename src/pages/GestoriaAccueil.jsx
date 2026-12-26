@@ -4,6 +4,7 @@ import { DOMAINES, creeApresReset, dateDe, domaineDe, titreDe } from '../lib/ges
 import { indexEtapeEnCours } from '../lib/gestoria-etapes.mjs'
 import { Proposition, propositionsAValider } from './AValider.jsx'
 import { baseCents, devisBase, money } from '../lib/gestoria-crm.js'
+import { TroisActivites } from './GestoriaAnnee.jsx'
 import './gestoria-accueil.css'
 
 // Accueil du matin (refonte 11 décembre 2026, demande d'Amely) :
@@ -661,6 +662,7 @@ export default function GestoriaAccueil({ entries = [], crm = {}, saveCrm, canSa
               <Taches crm={crm} saveCrm={saveCrm} canSave={canSave} today={today}
                 onOuvrir={() => setVue('taches')} />
             </div>
+            <TroisActivites crm={crm} today={today} onGo={onGo} />
             <Agenda crm={crm} today={today} onGo={onGo} />
             <ChiffreAffaires entries={entries} crm={crm} today={today} onGo={onGo} />
             <SuiviReplie crm={crm} today={today} onGo={onGo} />

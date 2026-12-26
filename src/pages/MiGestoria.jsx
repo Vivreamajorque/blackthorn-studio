@@ -22,6 +22,7 @@ import GestoriaAgenda from './GestoriaAgenda'
 import GestoriaAccueil from './GestoriaAccueil'
 import GestoriaLivementor from './GestoriaLivementor'
 import GestoriaInstagram from './GestoriaInstagram'
+import GestoriaAnnee from './GestoriaAnnee'
 
 const ENTITIES = [
   { id: 'independent', name: 'Mon activité', subtitle: 'Prestations et accompagnement' },
@@ -31,15 +32,18 @@ const ENTITIES = [
 // Menu : une seule place pour chaque chose. Les sous-onglets apparaissent en haut de la page.
 const NAV = [
   ['accueil', 'Ma journée', 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z', ['accueil']],
-  ['clients', 'Clients', 'M8 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M16 3.5a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6', ['clients', 'livementor']],
-  ['prospection', 'Développer', 'M3 17l6-6 4 4 8-8M15 7h6v6', ['prospection']],
-  ['projets', 'Projets', 'M10 3h4 M11 3v5l-4.6 8.6A2 2 0 0 0 8.2 20h7.6a2 2 0 0 0 1.8-3.4L13 8V3 M8.5 15h7', ['projets']],
+  // Trois activités à égalité (26 déc. 2026) : chacune ouvre sur son mois et ses 4 objectifs.
+  ['rtb', 'Range Ton Biz', 'M3 17l6-6 4 4 8-8M15 7h6v6', ['rtb', 'clients', 'prospection', 'projets']],
+  ['vam', 'Vivre à Majorque', 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3M12 20h8', ['vam', 'vam-annee']],
+  ['lm', 'LiveMentor', 'M12 4L2 9l10 5 10-5zM6 11.5V16c3 2.7 9 2.7 12 0v-4.5M22 9v6', ['lm', 'livementor']],
   ['overview', 'Compta', 'M4 4h16v16H4zM4 9h16M9 9v11m4-7h4m-4 3h4', ['overview', 'finance', 'payments', 'tasks', 'pilotage', 'archives']],
   ['instagram', 'Communication', 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5', ['instagram', 'ig-resultats', 'ig-bibliotheque', 'ig-reperes', 'ig-stats']],
   ['agenda', 'Agenda', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', ['agenda']],
 ]
 const SUBTABS = {
-  clients: [['clients', 'Clients'], ['livementor', 'LiveMentor']],
+  rtb: [['rtb', 'Mon mois'], ['clients', 'Clients'], ['prospection', 'Développer'], ['projets', 'Projets']],
+  vam: [['vam', 'Mon mois'], ['vam-annee', 'Plan éditorial 2027']],
+  lm: [['lm', 'Mon mois'], ['livementor', 'Apprenants']],
   instagram: [['instagram', 'Aujourd’hui'], ['ig-resultats', 'Résultats'], ['ig-bibliotheque', 'Bibliothèque'], ['ig-reperes', 'Repères'], ['ig-stats', 'Stats réseaux']],
   overview: [['overview', 'Vue d’ensemble'], ['finance', 'Factures & dépenses'], ['payments', 'À prévoir'], ['tasks', 'Déclarations'], ['pilotage', 'Chiffre d’affaires & objectif'], ['archives', 'Archives']],
 }
@@ -386,13 +390,16 @@ export default function MiGestoria() {
       <p>{saveFeedback.text}</p>
       {saveFeedback.error && <button disabled={saving} onClick={reload}>Recharger le dossier</button>}
     </div>}
-    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'loading' && <p role="status">Chargement des fiches clients…</p>}
-    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.loadState === 'error' && <div role="alert"><p>Les fiches clients n’ont pas pu être chargées.</p><button onClick={crmState.reload}>Réessayer</button></div>}
-    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe'].includes(tab) && crmState.feedback && <div className="mg-save-feedback" role={crmState.feedback.error ? 'alert' : 'status'}><p>{crmState.feedback.text}</p></div>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe', 'rtb', 'vam', 'vam-annee', 'lm'].includes(tab) && crmState.loadState === 'loading' && <p role="status">Chargement des fiches clients…</p>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe', 'rtb', 'vam', 'vam-annee', 'lm'].includes(tab) && crmState.loadState === 'error' && <div role="alert"><p>Les fiches clients n’ont pas pu être chargées.</p><button onClick={crmState.reload}>Réessayer</button></div>}
+    {['clients', 'prospection', 'projets', 'pilotage', 'agenda', 'accueil', 'livementor', 'equipe', 'rtb', 'vam', 'vam-annee', 'lm'].includes(tab) && crmState.feedback && <div className="mg-save-feedback" role={crmState.feedback.error ? 'alert' : 'status'}><p>{crmState.feedback.text}</p></div>}
     {tab === 'clients' && loadState === 'ready' && crmState.loadState === 'ready' &&
       <GestoriaClients key={(clientToOpen || 'liste') + (invoiceToOpen ? ':f' + JSON.stringify(invoiceToOpen) : '')} initialClient={clientToOpen} initialInvoice={invoiceToOpen} onInvoiceDone={() => setInvoiceToOpen(null)} crm={crmState.crm} entries={data.entries} saveCrm={crmState.save} saveWorkspace={save}
         canSave={canSave && !crmState.saving} saving={saving || crmState.saving}
         onFinance={() => openDossier('independent', 'finance')} />}
+    {['rtb', 'vam', 'vam-annee', 'lm'].includes(tab) && crmState.loadState === 'ready' &&
+      <GestoriaAnnee key={tab.slice(0, 3)} activite={tab === 'vam-annee' ? 'vam' : tab} vue={tab === 'vam-annee' ? 'annee' : 'mois'} crm={crmState.crm}
+        saveCrm={crmState.save} canSave={!crmState.saving} onGo={next => { setTab(next); window.scrollTo(0, 0) }} />}
     {tab === 'agenda' && crmState.loadState === 'ready' &&
       <GestoriaAgenda crm={crmState.crm} saveCrm={crmState.save} canSave={!crmState.saving}
         onGo={next => { if (next === 'finance') openDossier('independent', 'finance'); else { setClientToOpen(null); setTab(next) } window.scrollTo(0, 0) }} />}

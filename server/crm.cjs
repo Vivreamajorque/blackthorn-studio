@@ -455,6 +455,21 @@ function cleanMailsActions(list) {
   }))
 }
 
+// Mon année 2027 : cases cochées, objectifs réécrits et semaines modifiées par Amely.
+// Le plan de départ est dans src/lib/gestoria-annee.mjs, ici seulement ses changements.
+function cleanAnnee(a) {
+  a = a && typeof a === 'object' ? a : {}
+  const objet = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o) : []
+  const OBJ = /^(vam|rtb|lm)-(0[1-9]|1[0-2])-[0-3]$/
+  const ETAPE = /^2027-\d{2}-\d{2}-(carnet|article|reel|lettre|carrousel|plus)$/
+  return {
+    faits: [...new Set((Array.isArray(a.faits) ? a.faits : []).filter(x => typeof x === 'string' && (OBJ.test(x) || ETAPE.test(x))))].slice(0, 1000),
+    textes: Object.fromEntries(objet(a.textes).filter(([k, v]) => OBJ.test(k) && str(v).trim()).map(([k, v]) => [k, str(v, 200).trim()])),
+    semaines: Object.fromEntries(objet(a.semaines).filter(([k, v]) => /^2027-\d{2}-\d{2}$/.test(k) && v && typeof v === 'object').slice(0, 60)
+      .map(([k, v]) => [k, { sujet: str(v.sujet, 200).trim(), titre: str(v.titre, 200).trim(), notes: str(v.notes, 3000) }])),
+  }
+}
+
 function cleanCrm(data) {
   const d = data && typeof data === 'object' ? data : {}
   const clients = (Array.isArray(d.clients) ? d.clients : []).slice(0, 300).map(cleanClient)
@@ -511,6 +526,7 @@ function cleanCrm(data) {
     // Pas de filtre sur les clientes existantes, exprès : voir cleanLabo.
     labo: cleanLabo(d.labo),
     reseaux: cleanReseaux(d.reseaux),
+    annee: cleanAnnee(d.annee),
   }
 }
 
@@ -552,4 +568,4 @@ async function writeCrm(blob, data, revision) {
   return saved.etag
 }
 
-module.exports = { CRM_PATH, cleanCrm, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS, cleanReseaux, cleanReseauReleve, RESEAUX_COMPTES, RESEAUX_LIBELLES }
+module.exports = { CRM_PATH, cleanCrm, cleanAnnee, seedCrm, readCrm, writeCrm, newToken, memeMail, mailTraite, mailsPropres, cleanLabo, cleanLaboCarte, labId, LABO_ETATS, LABO_PHASE_ETATS, cleanReseaux, cleanReseauReleve, RESEAUX_COMPTES, RESEAUX_LIBELLES }

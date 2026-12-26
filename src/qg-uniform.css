@@ -563,3 +563,14 @@ img, svg, video, canvas, iframe { max-width: 100%; }
   .ig-filters select { flex: 1 1 140px; }
   .mg-chart-details td { overflow-wrap: normal; white-space: nowrap; }
 }
+
+/* Trois activités à égalité : libellés courts dans la barre du bas. */
+@media (max-width: 999px) {
+  .mg-main-nav > .mg-nav-rtb, .mg-main-nav > .mg-nav-vam, .mg-main-nav > .mg-nav-lm { font-size: 0 !important; }
+  .mg-main-nav > .mg-nav-rtb::after { content: 'Range'; font-size: .64rem; }
+  .mg-main-nav > .mg-nav-vam::after { content: 'Majorque'; font-size: .64rem; }
+  .mg-main-nav > .mg-nav-lm::after { content: 'Mentor'; font-size: .64rem; }
+}
+@media (max-width: 480px) {
+  .mg-main-nav > .mg-nav-rtb::after, .mg-main-nav > .mg-nav-vam::after, .mg-main-nav > .mg-nav-lm::after { font-size: .58rem; }
+}
