@@ -1,10 +1,10 @@
 import React, { useState } from 'react'
-import { ACTIVITES, ANNEE, MOIS, basculer, moisCourant, objectifsDuMois, semainesDuMois } from '../lib/gestoria-annee.mjs'
+import { ACTIVITES, ANNEE, MOIS, basculer, lirePublications, moisCourant, objectifsDuMois, semainesDuMois } from '../lib/gestoria-annee.mjs'
 import { todayInSpain } from '../lib/gestoria-calendar.mjs'
 import './gestoria-annee.css'
 
 // Mon année 2027 : Range Ton Biz, Vivre à Majorque et LiveMentor, à égalité.
-// Chaque activité a 4 objectifs par mois. Vivre à Majorque a en plus une enquête par semaine.
+// Chaque activité a 4 objectifs par mois. Vivre à Majorque a en plus le plan éditorial, vide au départ : Amely le construit.
 
 const jour = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 const compte = liste => liste.filter(x => x.fait).length
@@ -57,25 +57,33 @@ function Objectifs({ activite, mois, annee, changer, canSave }) {
 function Semaine({ s, changer, canSave }) {
   const [edition, setEdition] = useState(null)
   const champ = k => ({ value: edition[k], onChange: e => setEdition({ ...edition, [k]: e.target.value }) })
+  const ouvrir = () => setEdition({ sujet: s.sujet, lieu: s.lieu, photo: s.photo, titre: s.titre, notes: s.notes, publications: s.publications.map(p => p.texte).join('\n') })
+  const modifier = (f, message) => changer(a => ({ ...a, semaines: { ...a.semaines, [s.date]: { ...a.semaines?.[s.date], ...f(a.semaines?.[s.date] || {}) } } }), message)
   async function enregistrer(event) {
     event.preventDefault()
-    if (await changer(a => ({ ...a, semaines: { ...a.semaines, [s.date]: edition } }), 'Semaine enregistrée.')) setEdition(null)
+    if (await modifier(avant => ({ ...edition, publications: lirePublications(edition.publications, avant.publications) }), 'Semaine enregistrée.')) setEdition(null)
   }
+  const cocher = i => modifier(avant => ({ publications: (avant.publications || []).map((p, j) => j === i ? { ...p, fait: !p.fait } : p) }))
   return <article className="an-carte">
     <p className="an-date">Semaine du {jour(s.date)}</p>
     {edition ? <form className="an-form" onSubmit={enregistrer}>
-      <label>Enquête<input autoFocus maxLength={200} {...champ('sujet')} /></label>
+      <label>Mon sujet<input autoFocus maxLength={200} {...champ('sujet')} /></label>
+      <label>Où<input maxLength={200} {...champ('lieu')} /></label>
+      <label>À photographier<input maxLength={300} {...champ('photo')} /></label>
       <label>Titre pour Google<input maxLength={200} {...champ('titre')} /></label>
-      <label>Mes notes et mes sources<textarea rows={5} maxLength={3000} {...champ('notes')} /></label>
+      <label>Ce que je publie, une ligne par publication<textarea rows={5} {...champ('publications')} /></label>
+      <label>Mes notes et mes sources<textarea rows={4} maxLength={3000} {...champ('notes')} /></label>
       <div className="an-actions"><button className="mgc-primary" disabled={!canSave}>Enregistrer</button><button type="button" onClick={() => setEdition(null)}>Annuler</button></div>
-    </form> : <>
-      <h3>{s.sujet}</h3>
-      {!s.repos && <dl><dt>Où</dt><dd>{s.lieu}</dd><dt>À photographier</dt><dd>{s.terrain}</dd>{s.titre && <><dt>Titre Google</dt><dd>{s.titre}</dd></>}</dl>}
+    </form> : s.vide ? <button type="button" className="an-remplir" onClick={ouvrir}>Remplir cette semaine</button> : <>
+      {s.sujet && <h3>{s.sujet}</h3>}
+      <dl>{[['Où', s.lieu], ['À photographier', s.photo], ['Titre Google', s.titre]].map(([k, v]) => v && <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
       {s.notes && <p className="an-notes">{s.notes}</p>}
-      <div className="an-ligne an-avance"><span>Publié et terminé</span><b>{compte(s.etapes)}/{s.etapes.length}</b></div>
-      <Jauge faits={compte(s.etapes)} total={s.etapes.length} />
-      {s.etapes.map(e => <Case key={e.id} coche={e.fait} disabled={!canSave} onChange={() => changer(a => basculer(a, s.date + '-' + e.id))}>{e.label}</Case>)}
-      <button type="button" className="an-lien" onClick={() => setEdition({ sujet: s.sujet, titre: s.titre, notes: s.notes })}>Modifier ou ajouter mes notes</button>
+      {s.publications.length > 0 && <>
+        <div className="an-ligne an-avance"><span>Publié</span><b>{compte(s.publications)}/{s.publications.length}</b></div>
+        <Jauge faits={compte(s.publications)} total={s.publications.length} />
+        {s.publications.map((p, i) => <Case key={i} coche={p.fait} disabled={!canSave} onChange={() => cocher(i)}>{p.texte}</Case>)}
+      </>}
+      <button type="button" className="an-lien" onClick={ouvrir}>Modifier</button>
     </>}
   </article>
 }
@@ -87,12 +95,12 @@ export default function GestoriaAnnee({ activite, vue, crm, saveCrm, canSave, on
   const nom = ACTIVITES.find(a => a.id === activite).nom
 
   if (vue === 'annee') return <div className="an">
-    <header><h1>Plan éditorial {ANNEE}</h1><p>Une enquête par semaine. Touche un mois pour le travailler.</p></header>
+    <header><h1>Plan éditorial {ANNEE}</h1><p>Je le construis mois par mois.</p></header>
     {MOIS.map((m, i) => {
       const semaines = semainesDuMois(annee, i + 1)
       return <section key={m} className="an-carte an-mois">
         <button type="button" onClick={() => { setMois(i + 1); onGo('vam') }}><h2>{m}</h2><span>Ouvrir ce mois</span></button>
-        <ul>{semaines.map(s => <li key={s.date}><time dateTime={s.date}>{jour(s.date)}</time><span>{s.sujet}</span><b>{compte(s.etapes)}/{s.etapes.length}</b></li>)}</ul>
+        <ul>{semaines.map(s => <li key={s.date}><time dateTime={s.date}>{jour(s.date)}</time><span className={s.sujet ? '' : 'an-date'}>{s.sujet || 'À choisir'}</span>{s.publications.length > 0 && <b>{compte(s.publications)}/{s.publications.length}</b>}</li>)}</ul>
       </section>
     })}
   </div>
@@ -105,7 +113,7 @@ export default function GestoriaAnnee({ activite, vue, crm, saveCrm, canSave, on
         <button type="button" aria-label="Mois suivant" disabled={mois === 12} onClick={() => setMois(mois + 1)}>›</button>
       </div></header>
     <Objectifs key={activite + mois} activite={activite} mois={mois} annee={annee} changer={changer} canSave={canSave} />
-    {activite === 'vam' && <><h2 className="an-titre">Mes enquêtes du mois</h2>
+    {activite === 'vam' && <><h2 className="an-titre">Mes semaines du mois</h2>
       <div className="an-grille">{semainesDuMois(annee, mois).map(s => <Semaine key={s.date} s={s} changer={changer} canSave={canSave} />)}</div></>}
   </div>
 }

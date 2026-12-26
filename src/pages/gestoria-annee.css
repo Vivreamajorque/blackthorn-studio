@@ -44,3 +44,4 @@
   .an-mois time { grid-column: 1 / -1; font-size: .86rem; }
   .an-choix { width: 100%; } .an-choix select { flex: 1; }
 }
+.an-remplir { min-height: 64px; border: 2px dashed #9fd3c7; border-radius: 16px; background: none; color: #2e7d72; font: inherit; font-weight: 700; cursor: pointer; }

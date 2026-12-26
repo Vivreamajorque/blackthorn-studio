@@ -466,7 +466,9 @@ function cleanAnnee(a) {
     faits: [...new Set((Array.isArray(a.faits) ? a.faits : []).filter(x => typeof x === 'string' && (OBJ.test(x) || ETAPE.test(x))))].slice(0, 1000),
     textes: Object.fromEntries(objet(a.textes).filter(([k, v]) => OBJ.test(k) && str(v).trim()).map(([k, v]) => [k, str(v, 200).trim()])),
     semaines: Object.fromEntries(objet(a.semaines).filter(([k, v]) => /^2027-\d{2}-\d{2}$/.test(k) && v && typeof v === 'object').slice(0, 60)
-      .map(([k, v]) => [k, { sujet: str(v.sujet, 200).trim(), titre: str(v.titre, 200).trim(), notes: str(v.notes, 3000) }])),
+      .map(([k, v]) => [k, { sujet: str(v.sujet, 200).trim(), titre: str(v.titre, 200).trim(), notes: str(v.notes, 3000),
+        lieu: str(v.lieu, 200).trim(), photo: str(v.photo, 300).trim(),
+        publications: (Array.isArray(v.publications) ? v.publications : []).filter(p => p && str(p.texte).trim()).slice(0, 20).map(p => ({ texte: str(p.texte, 200).trim(), fait: p.fait === true })) }])),
   }
 }
 
